@@ -1,0 +1,43 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { Aviso, Cabecalho, Selo, StatusTxt } from '@/components/fluxo/ui'
+import { RespostaDecisao } from '@/components/fluxo/RespostaDecisao'
+import { TIPOS, dataCurta, hoje, pctTxt } from '@/lib/fluxo'
+import { carregarDecisoes } from '@/lib/decisoes'
+import { exigir } from '@/lib/perfil'
+
+export const metadata: Metadata = { title: 'Decisões' }
+
+export default async function DecisoesGestor({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams
+  const { supabase } = await exigir(['gestor', 'mestre', 'rh'])
+  const lista = await carregarDecisoes(supabase)
+  const ordem = ['justificar', 'aguardando', 'proposta', 'recusada', 'avaliar', 'execucao', 'escalada', 'concluida', 'cancelada']
+  lista.sort((a, b) => ordem.indexOf(a.status) - ordem.indexOf(b.status))
+  const pend = lista.filter((d) => d.status === 'aguardando' || d.status === 'justificar').length
+
+  return (
+    <>
+      <Cabecalho kicker="Decisões da diretoria" titulo={pend ? `${pend} esperam a sua resposta` : 'Nada pendente'} sub="Chegam por notificação. Aceite, proponha outra data ou recuse com justificativa." />
+      <div className="mb-4"><Aviso ok={sp.ok === 'justificativa' ? 'Justificativa enviada. A diretoria avalia e você recebe a resposta por notificação.' : undefined} /></div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {lista.map((d) => (
+          <article key={d.id} className={`rounded-2xl border p-5 ${d.status === 'justificar' ? 'border-ruim/50 bg-ruim/5' : d.status === 'aguardando' ? 'border-laranja/60 bg-laranja/5' : 'border-borda bg-superficie'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-bold text-laranja">{TIPOS[d.tipo]} · {d.setor}</span><span className="flex items-center gap-2"><Selo resultado={d.medicao?.resultado} externo={d.medicao?.externo_aceito} /><StatusTxt status={d.status} /></span></div>
+            <h2 className="mt-2 text-lg font-bold">{d.titulo}</h2>
+            {d.descricao && <p className="mt-1 text-sm text-suave">{d.descricao}</p>}
+            <p className="mt-2 text-xs text-suave">Prazo {dataCurta(d.prazo)} · meta −{Math.round(d.meta_reducao * 100)}%{d.medicao ? ` · medido: ${pctTxt(d.medicao.variacao)}` : ''}</p>
+            {d.status === 'aguardando' && <RespostaDecisao id={d.id} hoje={hoje()} />}
+            {d.status === 'justificar' && (
+              <Link href={`/gestor/decisoes/${d.id}/justificar`} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-ruim px-4 text-sm font-bold text-black">
+                Justificar até {d.prazo_justificativa ? dataCurta(d.prazo_justificativa) : 'o prazo'} →
+              </Link>
+            )}
+            {d.motivo && <p className="mt-3 text-sm"><strong>Sua recusa:</strong> {d.motivo}{d.resposta ? ` · “${d.resposta}”` : ''}</p>}
+            {!d.motivo && d.resposta && d.status !== 'aguardando' && <p className="mt-3 text-sm text-suave">Sua resposta: “{d.resposta}”</p>}
+          </article>
+        ))}
+      </div>
+    </>
+  )
+}
