@@ -20,8 +20,9 @@ Ordem: **1. Supabase → 2. GitHub → 3. Vercel → 4. Ajustes finais → 5. Te
 2. Abra o arquivo **`supabase/TUDO_EM_UM.sql`** no seu computador (Bloco de Notas serve), copie **tudo** e cole no editor.
 3. Clique em **Run**. Leva uns 20 segundos. No fim aparece uma tabelinha com a contagem de decisões por status.
 
-> Se preferir rodar em partes: `01` → `02` → `03` → `04` → `05` → `06`, um de cada vez, nessa ordem.
-> Se der erro "already exists", o projeto não estava vazio. Use um projeto novo.
+> **Desligue o tradutor do navegador** nesta página (ícone de tradução na barra de endereço → "Nunca traduzir este site"). Ele troca palavras do SQL na tela, como `select` por "selecione".
+> Pode rodar o `TUDO_EM_UM.sql` de novo quantas vezes precisar: ele começa pelo `00_limpar.sql`, que apaga o que existir e recria tudo.
+> Se preferir rodar em partes: `00` → `01` → `02` → `03` → `04` → `05` → `06`, um de cada vez, nessa ordem.
 
 ### 1.3 Pegar as chaves
 **Project Settings → API Keys** (ou **API**):
@@ -109,16 +110,32 @@ Deixe essa aba aberta; você vai usar as chaves no passo 3.
    - **+ Nova decisão** → escolha o setor "Expedição · CD Guarulhos" → envie. A gestora recebe a notificação.
 9. **Eficácia dos gestores**: ranking com eficácia ajustada.
 
+### Outras telas para testar (diretoria)
+- **Relógio da meta** (tela inicial): clique num quadrado do mapa de calor; abra o **Simular “e se…?”**.
+- **Top 100**: marque pessoas de setores diferentes → **Enviar aos gestores** (uma decisão por setor).
+- **Contratar × compensar**: troque o quadrante, abra um setor, use **E se contratarmos?** e **Comunicar gestor**.
+- **Previsão e vencimentos**, **Alertas** e **Relatórios** (Baixar PowerPoint / Baixar PDF).
+- **Metas** (dezembro editável, meses fechados travados), **Regras de custo** (conta passo a passo e versões).
+- **Importar dados** (RH ou diretoria): clique em **Baixar arquivo de teste**, depois envie esse mesmo arquivo → confira a prévia → **Publicar**. Isso cria a semana seguinte com o banco 2 h menor por pessoa. Para desfazer, rode o `TUDO_EM_UM.sql` de novo.
+- **Auditoria e LGPD** (só admin): veja o registro das exportações, importações e decisões.
+
 ### Voltar os dados ao início (reset da demonstração)
 SQL Editor → cole o arquivo **`supabase/06_dados_fluxo.sql`** → **Run**. Ele apaga decisões, folgas e notificações e recria o cenário. Os usuários continuam.
 
 ---
+
+## Atualizar um projeto que já está no ar
+
+1. **Banco:** no SQL Editor, rode só o **`supabase/07_complementos.sql`** (metas editáveis, regras de custo, vencimentos, importação e auditoria). Pode rodar de novo sem problema.
+2. **Código:** no GitHub, **Add file → Upload files** e arraste pelo Explorador do Windows as pastas **`app`, `components`, `lib`, `supabase`** e os arquivos **`package.json`, `next.config.ts`, `README.md`, `PASSO-A-PASSO.md`**. O GitHub substitui o que tem o mesmo nome. **Commit changes**.
+3. O Vercel faz o deploy sozinho (1 a 3 minutos; desta vez ele instala o gerador de PowerPoint).
 
 ## Problemas comuns
 
 | Sintoma | Causa provável | Como resolver |
 |---|---|---|
 | Build na Vercel: "Couldn't find any `pages` or `app` directory" | Os arquivos foram para dentro de uma subpasta no GitHub | Confira o passo 2.6 |
+| Erro "relação t_unid não existe" | Versão antiga do script (usava tabelas temporárias) | Use o `TUDO_EM_UM.sql` deste pacote |
 | "E-mail ou senha inválidos" com os usuários de teste | O `05_usuarios_teste.sql` não rodou | Rode o `05` e depois o `06` no SQL Editor |
 | Tela sem dados / "Nenhum setor liberado" | Perfil sem escopo ou dados não carregados | Rode o `TUDO_EM_UM.sql` num projeto novo |
 | "Não foi possível liberar o acesso" ao trocar a senha | Falta a `SUPABASE_SECRET_KEY` na Vercel | Cadastre e faça Redeploy |

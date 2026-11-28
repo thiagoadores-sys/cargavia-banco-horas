@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/* Identidade visual — Cargavia Logística (fictícia): preto + laranja */
+:root {
+  --cor-fundo: #0b0b0c;
+  --cor-superficie: #141416;
+  --cor-superficie-2: #1c1c1f;
+  --cor-borda: #2a2a2e;
+  --cor-texto: #f4f4f5;
+  --cor-texto-suave: #a1a1aa;     /* 7,5:1 sobre a superfície */
+  --cor-laranja: #ff7a1a;         /* 7:1 sobre a superfície; texto preto sobre ele */
+  --cor-laranja-forte: #ff8f3d;
+  --cor-bom: #4ade80;             /* status: sempre com seta/ícone + texto */
+  --cor-ruim: #f87171;
+  --cor-alerta: #fbbf24;
+  --cor-neutro: #71717a;
+}
+
+@theme inline {
+  --color-fundo: var(--cor-fundo);
+  --color-superficie: var(--cor-superficie);
+  --color-superficie-2: var(--cor-superficie-2);
+  --color-borda: var(--cor-borda);
+  --color-texto: var(--cor-texto);
+  --color-suave: var(--cor-texto-suave);
+  --color-laranja: var(--cor-laranja);
+  --color-laranja-forte: var(--cor-laranja-forte);
+  --color-bom: var(--cor-bom);
+  --color-ruim: var(--cor-ruim);
+  --color-alerta: var(--cor-alerta);
+  --color-neutro: var(--cor-neutro);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+}
+
+html { color-scheme: dark; }
+
+body {
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cor-laranja);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Barra de rolagem discreta */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--cor-superficie); }
+::-webkit-scrollbar-thumb { background: var(--cor-borda); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--cor-laranja); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Impressão / "Salvar como PDF": só o documento do relatório */
+@media print {
+  body { background: #fff; color: #111; }
+  aside, nav, .nao-imprimir { display: none !important; }
+  main { padding: 0 !important; }
+  .folha { break-inside: avoid; border: 1px solid #ddd !important; background: #fff !important; color: #111 !important; }
+  .folha * { color: #111 !important; }
+}

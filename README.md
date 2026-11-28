@@ -11,8 +11,13 @@ Painel em preto e laranja para controlar banco de horas de uma operação logís
 **Diretoria** (mestre, diretor, consultor)
 | Rota | Conteúdo |
 |---|---|
-| `/painel` | Visão geral: KPIs, evolução, faixas de risco, ranking e matriz contratar × compensar |
-| `/painel/indice` · `/painel/movimentacao` · `/painel/colaboradores` | IBH, movimentação semanal e Top 100 |
+| `/painel` | **Relógio da meta**: semanas do mês, meta cumprida, banco no início × atual, simulador “e se…?”, capacidade da semana e mapa de calor clicável |
+| `/previsao` | Previsão de 5 semanas com faixa de incerteza e **vencimento das horas** (0–30, 31–60, 61–90, 91–180 dias) |
+| `/painel/colaboradores` | Top 100 com seleção de pessoas → **uma decisão por setor** ao gestor |
+| `/painel/matriz` | **Contratar × compensar**: gráfico, quadrantes, card do setor com vagas, pessoas e “e se contratarmos?” |
+| `/painel/indice` · `/painel/movimentacao` · `/painel/visao-geral` | IBH, movimentação semanal e indicadores gerais |
+| `/alertas` · `/relatorios` | Alertas calculados na hora · resumo semanal em **PowerPoint e PDF** |
+| `/importacao` · `/metas` · `/custos` · `/auditoria` | Importação do CSV do sistema com prévia · metas editáveis · regras de custo versionadas · auditoria LGPD |
 | `/decisoes` | **Plano de ação**: decisões por etapa, selo de eficácia, botão "Medir decisões vencidas" |
 | `/decisoes/nova` | Nova decisão: setor, pessoas, meta e prazo → o gestor recebe **notificação** |
 | `/decisoes/[id]` | Linha do tempo, resposta/justificativa do gestor, aceitar recusa, manter, escalar, medir |
@@ -41,13 +46,15 @@ Siga o **[PASSO-A-PASSO.md](PASSO-A-PASSO.md)** (Supabase → GitHub → Vercel 
 ### Arquivos do banco (`supabase/`)
 | Arquivo | O que faz |
 |---|---|
+| `00_limpar.sql` | Apaga tabelas e funções da Cargavia para recomeçar (mantém os logins) |
 | `01_schema.sql` | Tabelas, perfis, RLS e permissões |
 | `02_funcoes.sql` | Cálculos dos KPIs |
 | `03_dados_ficticios.sql` | 8 unidades, 97 setores, 1.968 pessoas, 26 semanas |
 | `04_fluxo.sql` | Perfil RH, escalas, decisões, notificações, folgas, medição de eficácia |
 | `05_usuarios_teste.sql` | 11 usuários fictícios com senha |
 | `06_dados_fluxo.sql` | Cenário de demonstração do fluxo (também serve de **reset**) |
-| `TUDO_EM_UM.sql` | Os seis acima, na ordem |
+| `07_complementos.sql` | Metas editáveis, regras de custo, vencimentos, importação e auditoria |
+| `TUDO_EM_UM.sql` | Todos acima, na ordem; pode rodar de novo |
 
 ## Rodar localmente
 ```bash
