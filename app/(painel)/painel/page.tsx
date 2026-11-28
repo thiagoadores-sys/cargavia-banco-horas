@@ -1,169 +1,155 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { contexto, evolucao, matriz, ranking, resumo, texto } from '@/lib/dados'
-import { fmtCompetencia, fmtDec, fmtHoras, fmtHorasSinal, fmtInt, fmtMoeda, fmtMoedaCurta, fmtPct, variacao } from '@/lib/format'
-import { FAIXAS, JORNADA_HORAS, LIMITE_DEFASAGEM, ritmoMeta, turnover } from '@/lib/regras'
+import { contexto, evolucao, resumo } from '@/lib/dados'
+import { fmtCompetencia, fmtHoras, fmtInt, fmtMoeda, fmtPct } from '@/lib/format'
+import { ritmoMeta } from '@/lib/regras'
 import { FilterBar } from '@/components/painel/FilterBar'
-import { BarList, LineChart, MatrizChart } from '@/components/painel/charts'
-import { Delta, Kpi, Painel, Segmentos, Vazio } from '@/components/painel/ui'
+import { Dial } from '@/components/relogio/Dial'
+import { Heatmap } from '@/components/relogio/Heatmap'
+import { Simulador } from '@/components/relogio/Simulador'
+import { Vazio } from '@/components/painel/ui'
+import { card } from '@/lib/ui'
 
-export const metadata: Metadata = { title: 'Visão geral' }
-
+export const metadata: Metadata = { title: 'Relógio da meta' }
 type SP = Promise<Record<string, string | string[] | undefined>>
+const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
-export default async function VisaoGeral({ searchParams }: { searchParams: SP }) {
+export default async function RelogioDaMeta({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams
   const ctx = await contexto(sp)
-  const dim = texto(sp.dim, ['unidade', 'diretoria', 'setor'], 'diretoria')
+  const barra = <Suspense><FilterBar semanas={ctx.semanas} unidades={ctx.unidades} diretorias={ctx.diretorias} setores={ctx.setores} valores={ctx.filtros} /></Suspense>
+  if (ctx.semAcesso) return <>{barra}<Vazio texto="Seu usuário ainda não tem escopo de acesso." /></>
 
-  const barra = (
-    <Suspense>
-      <FilterBar semanas={ctx.semanas} unidades={ctx.unidades} diretorias={ctx.diretorias} setores={ctx.setores} valores={ctx.filtros} />
-    </Suspense>
-  )
-  if (ctx.semAcesso) return <>{barra}<SemEscopo /></>
-
-  const [r, evo, rank, mat] = await Promise.all([
-    resumo(ctx.supabase, ctx.filtros),
-    evolucao(ctx.supabase, ctx.filtros),
-    ranking(ctx.supabase, ctx.filtros, dim),
-    matriz(ctx.supabase, ctx.filtros),
+  const f = ctx.filtros
+  const [r, evo, ...porUnidade] = await Promise.all([
+    resumo(ctx.supabase, f),
+    evolucao(ctx.supabase, f),
+    ...ctx.unidades.map((u) => evolucao(ctx.supabase, { ...f, unidade: u.id, setor: null })),
   ])
   if (!r) return <>{barra}<Vazio texto="Sem dados para esta seleção." /></>
+  const total = await evolucao(ctx.supabase, { ...f, unidade: null, setor: null })
 
-  const semana = ctx.semanas.find((s) => s.id === ctx.filtros.semana)!
+  const extra = r as unknown as { semana_inicio_mes: number; semana_fim_mes: number }
+  const H = new Map(evo.map((e) => [e.semana_id, e.horas]))
   const ritmo = ritmoMeta(r)
-  const ibh = r.horas_possiveis ? r.horas / r.horas_possiveis : 0
-  const tn = turnover(r.tn_hc, r.tn_adm, r.tn_desl, r.tn_aum, r.tn_red)
-  const vagas = Math.max(r.quadro_limite - r.quadro_ocupado, 0)
-  const pareto = r.horas ? r.top100_horas / r.horas : 0
-  const custoHe = r.he_folha_valor + r.he_rescisao_valor
-  const mediaPorPessoa = mat.reduce((s, m) => s + m.horas, 0) / Math.max(mat.reduce((s, m) => s + m.colaboradores, 0), 1)
-  const contratar = mat.filter((m) => m.defasagem_pct > LIMITE_DEFASAGEM && m.horas_por_colab > mediaPorPessoa).sort((a, b) => b.horas - a.horas)
-  const compensar = mat.filter((m) => m.defasagem_pct <= LIMITE_DEFASAGEM && m.horas_por_colab > mediaPorPessoa).sort((a, b) => b.horas - a.horas)
-  const evoAte = evo.filter((e) => e.semana_id <= ctx.filtros.semana)
-  const riscos = [r.risco_compulsorio, r.risco_critico, r.risco_alto, r.risco_medio, r.colaboradores - r.risco_compulsorio - r.risco_critico - r.risco_alto - r.risco_medio]
+  const reduzido = r.horas_base - r.horas
+  const progresso = r.meta_reducao ? ritmo.realizada / r.meta_reducao : 0
+  const corCentro = progresso >= 1 ? 'var(--cor-bom)' : reduzido >= 0 ? '#FFFFFF' : 'var(--cor-ruim)'
+  const [ano, mes] = r.competencia.split('-').map(Number)
+  const nomeMes = MES_LONGO[mes - 1]
+  const semanasMes = ctx.semanas.filter((s) => s.competencia === r.competencia)
+  const dial = semanasMes.map((s, i) => {
+    const ant = H.get(s.id - 1) ?? r.horas_base
+    return { rotulo: `S${i + 1}`, reduziu: (H.get(s.id) ?? 0) <= ant, futura: s.id > f.semana, atual: s.id === f.semana }
+  })
+  // Alta média das últimas 4 semanas (para o simulador)
+  const ult = evo.filter((e) => e.semana_id <= f.semana).slice(-5)
+  const crescimento = ult.length > 1 ? (ult.at(-1)!.horas - ult[0].horas) / (ult.length - 1) : 0
+  const vagas = Math.max(0, r.quadro_limite - r.quadro_ocupado)
+  const efetiva = r.quadro_limite ? (r.quadro_ocupado - r.ferias) / r.quadro_limite : 0
+  const semAtual = ctx.semanas.find((s) => s.id === f.semana)!
+  const unidadeNome = ctx.unidades.find((u) => u.id === f.unidade)?.nome ?? 'Empresa toda'
+  const base = new URLSearchParams()
+  for (const k of ['diretoria']) { const v = sp[k]; if (typeof v === 'string') base.set(k, v) }
+  const linhas = [
+    { id: null, nome: 'Empresa toda', horas: total.map((e) => e.horas) },
+    ...ctx.unidades.map((u, i) => ({ id: u.id, nome: u.nome, horas: porUnidade[i].map((e) => e.horas) })),
+  ]
+  const semanasHm = ctx.semanas.map((s) => ({ id: s.id, rotulo: s.rotulo, mes: MES[Number(s.competencia.slice(5, 7)) - 1] }))
+  const titulo = ritmo.mesFechado
+    ? (ritmo.falta <= 0 ? `Meta de ${nomeMes} batida` : `${nomeMes[0].toUpperCase() + nomeMes.slice(1)} fechou ${fmtHoras(ritmo.falta)} h acima da meta`)
+    : ritmo.noRitmo ? `No ritmo para bater a meta de ${nomeMes}` : `Distância da meta: ${fmtHoras(Math.max(0, ritmo.falta))} h`
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Visão geral</h1>
-          <p className="text-sm text-suave">
-            Semana <strong className="text-texto">{semana.rotulo}</strong> · competência {fmtCompetencia(r.competencia)} · {fmtInt(r.colaboradores)} colaboradores no escopo
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Relógio da meta · {unidadeNome} · semana {semAtual.rotulo}</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">{titulo}</h1>
+          <p className="mt-1 text-sm text-suave">Meta de {fmtCompetencia(r.competencia)}: reduzir {fmtPct(r.meta_reducao)} sobre o fechamento do mês anterior · {fmtInt(r.colaboradores)} pessoas</p>
         </div>
         {barra}
       </div>
 
-      {/* 1. Indicadores principais */}
-      <section aria-label="Indicadores principais" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi titulo="Saldo do banco" valor={fmtHoras(r.horas)} destaque
-          detalhe={<>
-            <Delta valor={variacao(r.horas, r.horas_ant)} texto={`${fmtPct(Math.abs(variacao(r.horas, r.horas_ant)))} vs semana anterior`} />
-            <p className="mt-1">{fmtHorasSinal(r.horas - r.horas_ant)} h na semana · ≈ {fmtInt(r.horas / JORNADA_HORAS)} dias de folga</p>
-          </>} />
-        <Kpi titulo="Passivo do banco" valor={fmtMoeda(r.valor)}
-          detalhe={<>
-            <Delta valor={variacao(r.valor, r.valor_ant)} texto={`${fmtMoeda(Math.abs(r.valor - r.valor_ant))} na semana`} />
-            <p className="mt-1">Custo se todo o saldo fosse pago hoje (+50%)</p>
-          </>} />
-        <Kpi titulo={`Meta de ${fmtCompetencia(r.competencia)}`} valor={`${ritmo.realizada >= 0 ? '−' : '+'}${fmtPct(Math.abs(ritmo.realizada))}`}
-          detalhe={<>
-            <p>Meta: reduzir {fmtPct(r.meta_reducao)} sobre o fechamento anterior ({fmtHoras(r.horas_base)} h)</p>
-            <p className={`mt-1 font-semibold ${ritmo.noRitmo ? 'text-bom' : 'text-ruim'}`}>
-              <span aria-hidden="true">{ritmo.noRitmo ? '✔ ' : '✖ '}</span>
-              {ritmo.mesFechado
-                ? ritmo.noRitmo ? 'Meta do mês atingida' : `Mês fechado ${fmtHoras(ritmo.falta)} h acima do alvo`
-                : ritmo.noRitmo ? 'No ritmo para bater a meta' : `Precisa reduzir ${fmtHoras(ritmo.necessario)} h/semana (${r.semanas_restantes} restantes)`}
+      <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
+        <section aria-labelledby="t-relogio" className={`${card} grid items-center gap-6 p-6 md:grid-cols-[minmax(260px,380px)_1fr]`}>
+          <h2 id="t-relogio" className="sr-only">Relógio da meta</h2>
+          <Dial semanas={dial} progresso={progresso} cor={corCentro}
+            centro={`${reduzido >= 0 ? '−' : '+'}${fmtHoras(Math.abs(reduzido))} h`}
+            centroPct={`${reduzido >= 0 ? '−' : '+'}${fmtPct(Math.abs(ritmo.realizada))}`}
+            rotulo={reduzido >= 0 ? 'Reduzido no mês' : 'Aumento no mês'} />
+          <div className="grid gap-4 text-sm">
+            <div><p className="text-xs text-suave">Meta do mês</p><p className="text-xl font-bold">−{fmtHoras(r.horas_base * r.meta_reducao)} h <span className="text-sm text-suave">(−{fmtPct(r.meta_reducao)})</span></p></div>
+            <div><p className="text-xs text-suave">Alvo de fechamento</p><p className="text-xl font-bold">{fmtHoras(ritmo.alvo)} h</p></div>
+            <div><p className="text-xs text-suave">{ritmo.mesFechado ? 'Resultado' : 'Ritmo necessário'}</p>
+              <p className={`text-xl font-bold ${ritmo.noRitmo ? 'text-bom' : 'text-ruim'}`}>
+                {ritmo.mesFechado ? (ritmo.falta <= 0 ? '✔ Meta batida' : `✖ ${fmtHoras(ritmo.falta)} h acima`) : ritmo.noRitmo ? '✔ No ritmo' : `−${fmtHoras(ritmo.necessario)} h/semana`}
+              </p>
+              {!ritmo.mesFechado && <p className="text-xs text-suave">{r.semanas_restantes} semana(s) restante(s)</p>}
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs text-suave">
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-laranja" aria-hidden="true" />semana reduziu</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-ruim" aria-hidden="true" />semana aumentou</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#232327]" aria-hidden="true" />a vir</span>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid content-start gap-4">
+          <section aria-label="Banco no início do período" className={`${card} p-5`}>
+            <p className="text-xs font-semibold uppercase tracking-wider text-suave">Banco no início do período</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums">{fmtHoras(r.horas_base)} h</p>
+            <p className="text-xs text-suave">fechamento do mês anterior · {fmtMoeda(r.valor_base)}</p>
+          </section>
+          <section aria-label="Banco atual" className="rounded-2xl border border-laranja bg-superficie p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-suave">Banco atual · semana {semAtual.rotulo}</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums">{fmtHoras(r.horas)} h</p>
+            <p className={`text-sm font-bold ${r.horas > r.horas_ant ? 'text-ruim' : 'text-bom'}`}>
+              {r.horas > r.horas_ant ? '▲ +' : '▼ −'}{fmtHoras(Math.abs(r.horas - r.horas_ant))} h na semana
             </p>
-          </>} />
-        <Kpi titulo="Índice de banco (IBH)" valor={fmtPct(ibh, 2)}
-          detalhe={<>
-            <Delta valor={ibh - r.meta_ibh} texto={`${fmtPct(Math.abs(ibh - r.meta_ibh), 2)} ${ibh > r.meta_ibh ? 'acima' : 'abaixo'} do teto`} />
-            <p className="mt-1">Banco ÷ horas possíveis · teto {fmtPct(r.meta_ibh, 2)}</p>
-          </>} />
-      </section>
-
-      <section aria-label="Indicadores de apoio" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi titulo={`Horas extras pagas · ${fmtCompetencia(r.competencia_ant)}`} valor={fmtMoeda(custoHe)}
-          detalhe={<p>Folha {fmtMoedaCurta(r.he_folha_valor)} ({fmtHoras(r.he_folha_horas)} h) · Rescisão {fmtMoedaCurta(r.he_rescisao_valor)}</p>} />
-        <Kpi titulo={`Turnover · ${fmtCompetencia(r.competencia_ant)}`} valor={fmtPct(tn, 2)}
-          detalhe={<p>{fmtInt(r.tn_adm)} admissões · {fmtInt(r.tn_desl)} desligamentos · HC {fmtInt(r.tn_hc)}</p>} />
-        <Kpi titulo="Defasagem do quadro" valor={`${fmtInt(vagas)} vagas`}
-          detalhe={<p>{fmtPct(r.quadro_limite ? vagas / r.quadro_limite : 0)} do limite · {fmtInt(r.quadro_ocupado)} de {fmtInt(r.quadro_limite)}</p>} />
-        <Kpi titulo="Férias na semana" valor={`${fmtInt(r.ferias)} pessoas`}
-          detalhe={<p>{fmtPct(r.colaboradores ? r.ferias / r.colaboradores : 0)} do time fora</p>} />
-      </section>
-
-      {/* 2. Tendência */}
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Painel titulo="Evolução do saldo" subtitulo="Horas de banco ao fim de cada semana · linhas pontilhadas separam os meses" className="xl:col-span-2">
-          <LineChart titulo="Saldo de banco de horas"
-            dados={evoAte.map((e) => ({ rotulo: e.rotulo.slice(0, 5), valor: e.horas, grupo: fmtCompetencia(e.competencia) }))}
-            formatar={(v) => `${fmtHoras(v)} h`} formatarEixo={(v) => `${fmtInt(v / 1000)} mil`} />
-        </Painel>
-        <Painel titulo="Faixas de risco" subtitulo={`Pessoas por saldo · Top 100 concentram ${fmtPct(pareto)} do banco`}>
-          <BarList
-            dados={FAIXAS.map((f, i) => ({ rotulo: `${f.risco} (${f.regra})`, valor: riscos[i] }))}
-            formatar={(v) => `${fmtInt(v)} pessoas`} />
-          <p className="mt-4 rounded-lg bg-superficie-2 p-3 text-xs text-suave">
-            <strong className="text-texto">Pareto:</strong> {fmtPct(100 / Math.max(r.colaboradores, 1))} das pessoas (Top 100) somam {fmtHoras(r.top100_horas)} h — {fmtPct(pareto)} do saldo. Começar por elas dá o maior retorno.
-          </p>
-        </Painel>
+          </section>
+          <section aria-label="Passivo" className={`${card} grid grid-cols-2 gap-4 p-5`}>
+            <div><p className="text-xs text-suave">Passivo se pago hoje</p><p className="text-xl font-bold">{fmtMoeda(r.valor)}</p></div>
+            <div><p className="text-xs text-suave">Top 100 concentra</p><p className="text-xl font-bold">{fmtPct(r.horas ? r.top100_horas / r.horas : 0, 0)}</p></div>
+          </section>
+        </div>
       </div>
 
-      {/* 3. Onde agir */}
-      <div className="grid gap-6 xl:grid-cols-3">
-        <Painel titulo="Ranking do banco" subtitulo="Saldo atual e variação vs semana anterior"
-          acoes={<Segmentos param="dim" atual={dim} sp={sp} path="/painel"
-            opcoes={[{ valor: 'unidade', rotulo: 'Unidade' }, { valor: 'diretoria', rotulo: 'Diretoria' }, { valor: 'setor', rotulo: 'Setor' }]} />}>
-          <div className="max-h-[420px] overflow-y-auto pr-1">
-            <BarList detalhe
-              dados={rank.slice(0, 15).map((x) => ({
-                rotulo: x.chave, valor: x.horas,
-                detalhe: <Delta valor={variacao(x.horas, x.horas_ant)} texto={fmtPct(Math.abs(variacao(x.horas, x.horas_ant)))} />,
-              }))}
-              formatar={(v) => `${fmtHoras(v)} h`} />
-          </div>
-        </Painel>
-        <Painel titulo="Contratar ou compensar?" subtitulo="Cada ponto é um setor: falta de pessoal × banco por pessoa" className="xl:col-span-2">
-          {mat.length ? (
-            <MatrizChart limiteX={LIMITE_DEFASAGEM} limiteY={mediaPorPessoa}
-              pontos={mat.map((m) => ({ rotulo: `${m.setor} · ${m.unidade}`, x: m.defasagem_pct, y: m.horas_por_colab, tamanho: m.horas }))} />
-          ) : <Vazio texto="Sem setores no filtro." />}
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <ListaAcao titulo="Contratar" texto="Vagas abertas e banco alto: o banco nasce da falta de gente." itens={contratar.slice(0, 5)} />
-            <ListaAcao titulo="Compensar folgas" texto="Quadro completo e banco alto: dá para programar folgas já." itens={compensar.slice(0, 5)} />
-          </div>
-        </Painel>
-      </div>
-    </div>
-  )
-}
+      <Simulador horas={r.horas} alvo={ritmo.alvo} top100={r.top100_horas} crescimento={crescimento}
+        semanasRestantes={r.semanas_restantes} valorHora={r.horas ? r.valor / r.horas : 0} mes={nomeMes} />
 
-function ListaAcao({ titulo, texto: t, itens }: { titulo: string; texto: string; itens: { setor_id: number; setor: string; unidade: string; vagas: number; horas: number; horas_por_colab: number }[] }) {
-  return (
-    <div className="rounded-xl border border-borda bg-fundo p-4">
-      <p className="text-sm font-semibold text-laranja">{titulo} · {itens.length ? `${itens.length} prioritários` : 'nenhum'}</p>
-      <p className="mb-2 text-xs text-suave">{t}</p>
-      <ul className="space-y-1.5 text-sm">
-        {itens.map((m) => (
-          <li key={m.setor_id} className="flex justify-between gap-2">
-            <span className="truncate">{m.setor} · <span className="text-suave">{m.unidade}</span></span>
-            <span className="shrink-0 tabular-nums text-suave">{fmtDec(m.horas_por_colab)} h/p · {m.vagas} vagas</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
+      <section aria-labelledby="t-cap" className={`${card} p-6`}>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Capacidade da semana · {unidadeNome}</p>
+        <h2 id="t-cap" className="mt-1 text-xl font-bold">Capacidade efetiva de {fmtPct(efetiva)}: {fmtInt(r.ferias + vagas)} posições sem gente trabalhando</h2>
+        <p className="mt-1 text-sm text-suave">Férias e vagas abertas explicam parte da alta do banco: quem fica cobre quem falta.</p>
+        <div className="mt-4 grid gap-px overflow-hidden rounded-xl border border-borda bg-borda sm:grid-cols-2 lg:grid-cols-4">
+          {[['Quadro ativo', fmtInt(r.quadro_ocupado), `limite de ${fmtInt(r.quadro_limite)} posições`],
+            ['De férias', fmtInt(r.ferias), `${fmtPct(r.quadro_ocupado ? r.ferias / r.quadro_ocupado : 0)} do time`],
+            ['Vagas em aberto', fmtInt(vagas), `${fmtPct(r.quadro_limite ? vagas / r.quadro_limite : 0)} do limite`],
+            ['Capacidade efetiva', fmtPct(efetiva), 'trabalhando ÷ limite do quadro']].map(([t, v, d]) => (
+            <div key={t} className="bg-superficie p-4"><p className="text-xs text-suave">{t}</p><p className="text-2xl font-bold">{v}</p><p className="text-xs text-neutro">{d}</p></div>
+          ))}
+        </div>
+        <div className="mt-4 flex h-3.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={`Do limite de ${fmtInt(r.quadro_limite)}: ${fmtInt(r.quadro_ocupado - r.ferias)} trabalhando, ${fmtInt(r.ferias)} de férias, ${fmtInt(vagas)} vagas`}>
+          <span className="bg-neutro" style={{ flex: Math.max(0, r.quadro_ocupado - r.ferias) }} />
+          <span className="bg-[#FFB066]" style={{ flex: r.ferias }} />
+          <span className="bg-laranja" style={{ flex: vagas }} />
+        </div>
+        <div className="mt-2 flex flex-wrap gap-4 text-xs text-suave">
+          <span>■ <span className="text-neutro">trabalhando</span></span><span className="text-[#FFB066]">■ férias</span><span className="text-laranja">■ vagas abertas</span>
+          <span>Afastamentos entram quando a base for importada.</span>
+        </div>
+      </section>
 
-function SemEscopo() {
-  return (
-    <div className="mt-6 rounded-2xl border border-borda bg-superficie p-8 text-center">
-      <h1 className="text-xl font-semibold">Seu usuário ainda não tem escopo de acesso</h1>
-      <p className="mt-2 text-sm text-suave">Peça ao administrador para liberar suas diretorias, unidades ou setores.</p>
+      <section aria-labelledby="t-calor" className={`${card} p-6`}>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div><h2 id="t-calor" className="text-lg font-bold">Mapa de calor · variação semanal por unidade</h2>
+            <p className="text-xs text-suave">Clique num quadrado: o painel inteiro muda para aquela unidade e semana. Verde caiu, vermelho subiu.</p></div>
+          <p className="text-xs text-suave">{ano}</p>
+        </div>
+        <Heatmap linhas={linhas} semanas={semanasHm} unidadeAtual={f.unidade} semanaAtual={f.semana} base={base.toString()} />
+      </section>
     </div>
   )
 }
