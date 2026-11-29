@@ -1,24 +1,19 @@
-import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
 
-// Páginas abertas sem login (portfólio, login e recuperação de senha)
-const PUBLICAS = ['/', '/login', '/esqueci-senha', '/auth/callback']
-
-// Renova a sessão, exige login e força a troca da senha provisória
-export async function updateSession(request: NextRequest) {
-  // Link do e-mail que caiu na página inicial (quando o Supabase usa a Site URL):
-  // encaminha o código de uso único para /auth/callback, que abre a redefinição de senha
-  const codigo = request.nextUrl.searchParams.get('code')
-  if (codigo && request.nextUrl.pathname === '/') {
-    const url = request.nextUrl.clone()
-    url.pathname = '/auth/callback'
-    url.search = `?code=${encodeURIComponent(codigo)}&next=/redefinir-senha`
-    return NextResponse.redirect(url)
+// Recebe o link do e-mail (código de uso único), abre a sessão e segue para a página pedida
+export async function GET(request: NextRequest) {
+  const url = new URL(request.url)
+  const code = url.searchParams.get('code')
+  const next = url.searchParams.get('next') ?? '/inicio'
+  const destino = next.startsWith('/') ? next : '/inicio'
+  if (code) {
+    const supabase = await createClient()
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    if (!error) return NextResponse.redirect(new URL(destino, url.origin))
   }
-
-  let response = NextResponse.next({ request })
-
-  const supabase = createServerClient(
+  return NextResponse.redirect(new URL('/login?erro=link', url.origin))
+}
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
