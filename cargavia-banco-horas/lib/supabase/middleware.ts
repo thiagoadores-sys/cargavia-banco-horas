@@ -6,6 +6,16 @@ const PUBLICAS = ['/', '/login', '/esqueci-senha', '/auth/callback']
 
 // Renova a sessão, exige login e força a troca da senha provisória
 export async function updateSession(request: NextRequest) {
+  // Link do e-mail que caiu na página inicial (quando o Supabase usa a Site URL):
+  // encaminha o código de uso único para /auth/callback, que abre a redefinição de senha
+  const codigo = request.nextUrl.searchParams.get('code')
+  if (codigo && request.nextUrl.pathname === '/') {
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/callback'
+    url.search = `?code=${encodeURIComponent(codigo)}&next=/redefinir-senha`
+    return NextResponse.redirect(url)
+  }
+
   let response = NextResponse.next({ request })
 
   const supabase = createServerClient(
