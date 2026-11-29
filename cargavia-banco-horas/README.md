@@ -1,3 +1,4 @@
+Atualizado em 28/11
 # Cargavia · Painel de Banco de Horas da Diretoria
 
 > **Projeto de portfólio com empresa e dados 100% fictícios.** Nenhum nome, número ou estrutura pertence a uma organização real.
