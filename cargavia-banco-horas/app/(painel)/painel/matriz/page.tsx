@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'import type { Metadata } from 'next'
+import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { contexto, matriz, resumo } from '@/lib/dados'
 import { FilterBar } from '@/components/painel/FilterBar'
