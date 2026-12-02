@@ -196,4 +196,3 @@ export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoIn
     </div>
   )
 }
-}
