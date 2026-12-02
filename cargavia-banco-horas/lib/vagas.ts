@@ -2,17 +2,17 @@ import type { createClient } from '@/lib/supabase/server'
 type SB = Awaited<ReturnType<typeof createClient>>
 export type FuncaoVaga = { funcao: string; vagas: number; pessoas: number }
 
-// Vagas abertas por função, lidas do cadastro (tabela public.vagas), com o nº de pessoas da função no setor
-export async function vagasPorFuncao(sb: SB, setores: { setor_id: number }[]) {
+// Vagas abertas por função (cadastro public.vagas) e pessoas no quadro da semana (ocupado por função)
+export async function vagasPorFuncao(sb: SB, setores: { setor_id: number }[], semana: number) {
   const ids = setores.map((s) => s.setor_id)
   const res = new Map<number, FuncaoVaga[]>()
   if (!ids.length) return res
   const [{ data: vagas }, { data: quadro }] = await Promise.all([
-    sb.from('vagas').select('setor_id, funcao, quantidade').in('setor_id', ids).in('status', ['aberta', 'em_andamento']),
-    sb.from('colaboradores').select('setor_id, funcao').in('setor_id', ids).limit(5000),
+    sb.from('vagas').select('setor_id, funcao, quantidade').in('setor_id', ids).in('status', ['aberta', 'em_andamento']).limit(1000),
+    sb.from('quadro').select('setor_id, funcao, ocupado').eq('semana_id', semana).in('setor_id', ids).limit(1000),
   ])
   const pessoas = new Map<string, number>()
-  for (const c of (quadro ?? []) as { setor_id: number; funcao: string }[]) pessoas.set(`${c.setor_id}|${c.funcao}`, (pessoas.get(`${c.setor_id}|${c.funcao}`) ?? 0) + 1)
+  for (const q of (quadro ?? []) as { setor_id: number; funcao: string; ocupado: number }[]) pessoas.set(`${q.setor_id}|${q.funcao}`, q.ocupado)
   for (const v of (vagas ?? []) as { setor_id: number; funcao: string; quantidade: number }[]) {
     const l = res.get(v.setor_id) ?? []
     const f = l.find((x) => x.funcao === v.funcao)
