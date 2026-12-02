@@ -56,7 +56,7 @@ function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
   if (papel === 'rh') return [
     { titulo: 'RH', itens: [
       { href: '/rh/folgas', rotulo: 'Folgas para aprovar', icone: 'folga' },
-      { href: '/rh/vagas', rotulo: 'Vagas prioritárias', icone: 'top' },
+      { href: '/rh/vagas', rotulo: 'Vagas abertas', icone: 'top' },
       { href: '/gestor', rotulo: 'Equipes e escalas', icone: 'equipe' },
     ] },
     { titulo: 'Painel', itens: painel },
@@ -67,7 +67,7 @@ function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
     { titulo: 'Ação', itens: [
       { href: '/decisoes', rotulo: 'Plano de ação', icone: 'plano' },
       { href: '/eficacia', rotulo: 'Eficácia dos gestores', icone: 'efic' },
-      { href: '/rh/vagas', rotulo: 'Vagas no RH', icone: 'top' },
+      { href: '/rh/vagas', rotulo: 'Vagas abertas', icone: 'top' },
       { href: '/alertas', rotulo: 'Alertas', icone: 'alerta', filtros: true },
       { href: '/relatorios', rotulo: 'Relatórios', icone: 'rel', filtros: true },
     ] },
