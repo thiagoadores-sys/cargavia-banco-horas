@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata } from 'next'import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { contexto, matriz, resumo } from '@/lib/dados'
 import { FilterBar } from '@/components/painel/FilterBar'
@@ -8,6 +8,7 @@ import { Vazio } from '@/components/painel/ui'
 import { hoje } from '@/lib/fluxo'
 import { podeDecidir } from '@/lib/perfil'
 import { LIMITE_DEFASAGEM } from '@/lib/regras'
+import { vagasPorFuncao } from '@/lib/vagas'
 
 export const metadata: Metadata = { title: 'Contratar × compensar' }
 type SP = Promise<Record<string, string | string[] | undefined>>
@@ -35,27 +36,11 @@ export default async function Matriz({ searchParams }: { searchParams: SP }) {
     if (l.length < 10) l.push({ id: p.colaboradores.id, nome: p.colaboradores.nome, funcao: p.colaboradores.funcao, horas: Number(p.horas) })
     topo.set(p.setor_id, l)
   }
-  // Vagas por função: distribui as vagas do setor pela composição do quadro (maiores restos).
-  // Estimativa até a base de vagas do recrutamento ser importada.
-  const { data: quadro } = ids.length ? await ctx.supabase.from('colaboradores').select('setor_id, funcao').in('setor_id', ids).limit(5000) : { data: [] }
-  const porSetor = new Map<number, Map<string, number>>()
-  for (const c of (quadro ?? []) as { setor_id: number; funcao: string }[]) {
-    const m = porSetor.get(c.setor_id) ?? new Map<string, number>()
-    m.set(c.funcao, (m.get(c.funcao) ?? 0) + 1); porSetor.set(c.setor_id, m)
-  }
-  const funcoesDe = (setor: number, vagas: number) => {
-    const comp = [...(porSetor.get(setor) ?? new Map()).entries()].map(([funcao, pessoas]) => ({ funcao, pessoas }))
-    const tot = comp.reduce((a, f) => a + f.pessoas, 0)
-    if (!tot) return []
-    const base = comp.map((f) => { const exato = (vagas * f.pessoas) / tot; return { ...f, vagas: Math.floor(exato), resto: exato - Math.floor(exato) } })
-    let falta = vagas - base.reduce((a, f) => a + f.vagas, 0)
-    for (const f of [...base].sort((a, b) => b.resto - a.resto)) { if (falta <= 0) break; f.vagas++; falta-- }
-    return base.map(({ funcao, pessoas, vagas: v }) => ({ funcao, pessoas, vagas: v })).sort((a, b) => b.vagas - a.vagas || b.pessoas - a.pessoas)
-  }
+  const funcoes = await vagasPorFuncao(ctx.supabase, mat)
   const setores: SetorInfo[] = mat.map((m) => ({
     id: m.setor_id, nome: `${m.setor} · ${m.unidade}`, quadrante: quad(m.defasagem_pct, m.horas_por_colab), defasagem: m.defasagem_pct,
     vagas: m.vagas, limite: m.limite, ocupado: m.ocupado, pessoas: m.colaboradores, horas: m.horas, hp: m.horas_por_colab, ferias: m.ferias,
-    topo: topo.get(m.setor_id) ?? [], funcoes: funcoesDe(m.setor_id, m.vagas),
+    topo: topo.get(m.setor_id) ?? [], funcoes: funcoes.get(m.setor_id) ?? [],
   }))
   const cont = (q: string) => setores.filter((s) => s.quadrante === q).length
   const pedido = typeof sp.q === 'string' ? sp.q : ''
