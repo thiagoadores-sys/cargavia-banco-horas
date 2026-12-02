@@ -57,3 +57,21 @@ export async function importarBanco(inicio: string, fim: string, arquivo: string
   const d = data as { importadas: number; ignoradas: number; sem_cadastro: string[]; nova: boolean }
   return { ok: `${d.importadas.toLocaleString('pt-BR')} linhas publicadas${d.nova ? ' numa semana nova' : ''}. O painel já mostra os números novos.`, detalhe: d }
 }
+
+// Contratar × compensar: prioriza vagas (por função) e avisa o RH
+export async function priorizarVagas(setor: number, itens: { funcao: string; quantidade: number }[], prazo: string, mensagem: string): Promise<Retorno> {
+  const sb = await createClient()
+  const { data, error } = await sb.rpc('f_vagas_priorizar', { p_setor: setor, p_itens: itens, p_prazo: prazo, p_mensagem: mensagem })
+  if (error) return { erro: limpa(error.message) }
+  revalidatePath('/rh/vagas')
+  const total = itens.reduce((a, i) => a + i.quantidade, 0)
+  return { ok: `${total} vaga(s) em ${data} função(ões) enviadas ao RH como prioridade. O RH recebeu a notificação.` }
+}
+
+// RH: atualiza o andamento de uma vaga priorizada
+export async function atualizarVaga(f: FormData) {
+  const sb = await createClient()
+  const { error } = await sb.rpc('f_vaga_status', { p_id: s(f, 'id'), p_status: s(f, 'status'), p_obs: s(f, 'obs') || null })
+  revalidatePath('/rh/vagas')
+  redirect(`/rh/vagas${error ? `?erro=${encodeURIComponent(limpa(error.message))}` : ''}`)
+}
