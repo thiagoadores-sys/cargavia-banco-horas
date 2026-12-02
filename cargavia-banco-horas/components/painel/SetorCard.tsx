@@ -75,13 +75,15 @@ function SimCompensar({ s, media, valorHora, escolhidos }: { s: SetorInfo; media
 // marcadas e comunica o RH. As quantidades vêm do quadro: cada função entra com todas as vagas abertas.
 function Contratar({ s, media, podeDecidir, hoje }: { s: SetorInfo; media: number; podeDecidir: boolean; hoje: string }) {
   const comVaga = s.funcoes.filter((f) => f.vagas > 0)
-  const [sel, setSel] = useState<string[]>(comVaga.map((f) => f.funcao))
+  // Quantas vagas de cada função entram na simulação (0 = função desmarcada; máximo = vagas abertas)
+  const [qtd, setQtd] = useState<Record<string, number>>(Object.fromEntries(comVaga.map((f) => [f.funcao, f.vagas])))
   const [prazo, setPrazo] = useState(new Date(new Date(hoje + 'T12:00:00').getTime() + 21 * 864e5).toISOString().slice(0, 10))
   const [msg, setMsg] = useState(`Setor no quadrante "${s.quadrante}": banco de ${f1(s.hp)} h por pessoa com ${s.vagas} vaga(s) aberta(s). Priorizar a reposição.`)
   const [res, setRes] = useState<Retorno>(null)
   const [pend, iniciar] = useTransition()
-  const escolhidas = comVaga.filter((f) => sel.includes(f.funcao))
-  const n = escolhidas.reduce((a, f) => a + f.vagas, 0)
+  const escolhidas = comVaga.filter((f) => (qtd[f.funcao] ?? 0) > 0).map((f) => ({ ...f, quantidade: qtd[f.funcao] }))
+  const n = escolhidas.reduce((a, f) => a + f.quantidade, 0)
+  const ajustar = (funcao: string, v: number) => setQtd({ ...qtd, [funcao]: v })
   // Simulação: os contratados dividem o banco e absorvem parte das horas extras
   const novoHp = s.horas / Math.max(1, s.pessoas + n)
   const quedaSemana = n * Math.max(1, s.hp * 0.08)
@@ -89,7 +91,7 @@ function Contratar({ s, media, podeDecidir, hoje }: { s: SetorInfo; media: numbe
   const restam = Math.max(0, s.vagas - n)
   const defDepois = s.limite ? restam / s.limite : 0
   const enviar = () => iniciar(async () => {
-    setRes(await priorizarVagas(s.id, escolhidas.map((f) => ({ funcao: f.funcao, quantidade: f.vagas })), prazo, msg))
+    setRes(await priorizarVagas(s.id, escolhidas.map((f) => ({ funcao: f.funcao, quantidade: f.quantidade })), prazo, msg))
   })
   return (
     <>
@@ -97,24 +99,35 @@ function Contratar({ s, media, podeDecidir, hoje }: { s: SetorInfo; media: numbe
         <legend className="mb-1 flex w-full items-center justify-between gap-2 text-xs font-semibold text-suave">
           <span>Funções com vagas abertas · marque para simular{podeDecidir ? ' e priorizar ao RH' : ''}</span>
           <span className="flex gap-2 font-normal">
-            <button type="button" onClick={() => setSel(comVaga.map((f) => f.funcao))} className="underline">todas</button>
-            <button type="button" onClick={() => setSel([])} className="underline">nenhuma</button>
+            <button type="button" onClick={() => setQtd(Object.fromEntries(comVaga.map((f) => [f.funcao, f.vagas])))} className="underline">todas</button>
+            <button type="button" onClick={() => setQtd({})} className="underline">nenhuma</button>
           </span>
         </legend>
         {comVaga.length === 0 && <p className="text-xs text-suave">Nenhuma vaga aberta no quadro deste setor.</p>}
         <div className="grid gap-1">
-          {comVaga.map((f) => (
-            <label key={f.funcao} className={`flex items-center gap-2 rounded px-2 py-1.5 text-xs ${sel.includes(f.funcao) ? 'bg-laranja/10' : 'bg-superficie'}`}>
-              <input type="checkbox" checked={sel.includes(f.funcao)} onChange={() => setSel(sel.includes(f.funcao) ? sel.filter((x) => x !== f.funcao) : [...sel, f.funcao])} className="accent-[var(--cor-laranja)]" />
-              <span className="flex-1"><strong>{f.funcao}</strong> <span className="text-suave">· {f.pessoas} no quadro</span></span>
-              <strong>{f.vagas} vaga{f.vagas === 1 ? '' : 's'}</strong>
-            </label>
-          ))}
+          {comVaga.map((f) => {
+            const q = qtd[f.funcao] ?? 0
+            return (
+              <div key={f.funcao} className={`flex items-center gap-2 rounded px-2 py-1.5 text-xs ${q ? 'bg-laranja/10' : 'bg-superficie'}`}>
+                <label className="flex flex-1 items-center gap-2">
+                  <input type="checkbox" checked={q > 0} onChange={() => ajustar(f.funcao, q ? 0 : f.vagas)} className="accent-[var(--cor-laranja)]" />
+                  <span className="flex-1"><strong>{f.funcao}</strong> <span className="text-suave">· {f.pessoas} no quadro · {f.vagas} aberta{f.vagas === 1 ? '' : 's'}</span></span>
+                </label>
+                {q > 0 ? (
+                  <span className="flex items-center gap-1">
+                    <button type="button" aria-label={`Uma vaga a menos de ${f.funcao}`} onClick={() => ajustar(f.funcao, Math.max(1, q - 1))} disabled={q <= 1} className="h-7 w-7 rounded border border-borda disabled:opacity-40">−</button>
+                    <span className="w-12 text-center font-bold" aria-live="polite">{q} de {f.vagas}</span>
+                    <button type="button" aria-label={`Uma vaga a mais de ${f.funcao}`} onClick={() => ajustar(f.funcao, Math.min(f.vagas, q + 1))} disabled={q >= f.vagas} className="h-7 w-7 rounded border border-borda disabled:opacity-40">+</button>
+                  </span>
+                ) : <strong className="text-suave">{f.vagas} vaga{f.vagas === 1 ? '' : 's'}</strong>}
+              </div>
+            )
+          })}
         </div>
       </fieldset>
 
       <div className="rounded-lg bg-superficie p-3">
-        <p className="text-sm font-semibold">E se contratarmos? <span className="font-normal text-suave">· {escolhidas.length} função(ões) marcada(s)</span></p>
+        <p className="text-sm font-semibold">E se contratarmos? <span className="font-normal text-suave">· {n} de {s.vagas} vaga(s) em {escolhidas.length} função(ões)</span></p>
         {n === 0 ? <p className="mt-1 text-xs text-suave">Marque na lista as funções que serão repostas para ver a simulação.</p> : (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
