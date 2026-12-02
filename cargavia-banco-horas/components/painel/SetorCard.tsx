@@ -1,11 +1,13 @@
 'use client'
 import { useState, useTransition } from 'react'
-import { enviarDecisoes, type Retorno } from '@/app/actions/extra'
+import { enviarDecisoes, priorizarVagas, type Retorno } from '@/app/actions/extra'
 
 type Pessoa = { id: number; nome: string; funcao: string; horas: number }
 export type SetorInfo = {
   id: number; nome: string; quadrante: string; defasagem: number; vagas: number; limite: number; ocupado: number
   pessoas: number; horas: number; hp: number; ferias: number; topo: Pessoa[]
+  // Vagas abertas por função (estimadas pela composição do quadro até a base do recrutamento ser importada)
+  funcoes: { funcao: string; vagas: number; pessoas: number }[]
 }
 const ACAO: Record<string, string> = {
   Contratar: 'Vagas abertas e banco alto: o banco nasce da falta de gente. Priorizar a reposição antes de cobrar compensação.',
@@ -84,6 +86,46 @@ function SimCompensar({ s, media, valorHora }: { s: SetorInfo; media: number; va
   )
 }
 
+// Contratar / Repor vagas: escolhe funções e quantidades e comunica o RH (sem nomes de colaboradores)
+function ComunicarRH({ s, hoje }: { s: SetorInfo; hoje: string }) {
+  const comVaga = s.funcoes.filter((f) => f.vagas > 0)
+  const [qtd, setQtd] = useState<Record<string, number>>(Object.fromEntries(comVaga.map((f) => [f.funcao, f.vagas])))
+  const [prazo, setPrazo] = useState(new Date(new Date(hoje + 'T12:00:00').getTime() + 21 * 864e5).toISOString().slice(0, 10))
+  const [msg, setMsg] = useState(`Setor no quadrante "${s.quadrante}": banco de ${f1(s.hp)} h por pessoa com ${s.vagas} vaga(s) aberta(s). Priorizar a reposição.`)
+  const [res, setRes] = useState<Retorno>(null)
+  const [pend, iniciar] = useTransition()
+  const total = Object.values(qtd).reduce((a, n) => a + n, 0)
+  const enviar = () => iniciar(async () => {
+    setRes(await priorizarVagas(s.id, Object.entries(qtd).filter(([, n]) => n > 0).map(([funcao, quantidade]) => ({ funcao, quantidade })), prazo, msg))
+  })
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-xs font-semibold text-suave">Funções com vagas abertas · ajuste e priorize ao RH</legend>
+      {comVaga.length === 0 && <p className="text-xs text-suave">Nenhuma vaga aberta registrada neste setor.</p>}
+      <div className="grid gap-1">
+        {comVaga.map((f) => (
+          <div key={f.funcao} className="flex items-center gap-2 rounded bg-superficie px-2 py-1.5 text-xs">
+            <span className="flex-1"><strong>{f.funcao}</strong> <span className="text-suave">· {f.pessoas} no quadro · {f.vagas} vaga(s)</span></span>
+            <button aria-label={`Menos uma vaga de ${f.funcao}`} onClick={() => setQtd({ ...qtd, [f.funcao]: Math.max(0, (qtd[f.funcao] ?? 0) - 1) })} className="h-7 w-7 rounded border border-borda">−</button>
+            <span className="w-6 text-center text-sm font-bold" aria-live="polite">{qtd[f.funcao] ?? 0}</span>
+            <button aria-label={`Mais uma vaga de ${f.funcao}`} onClick={() => setQtd({ ...qtd, [f.funcao]: Math.min(f.vagas + 5, (qtd[f.funcao] ?? 0) + 1) })} className="h-7 w-7 rounded border border-borda">+</button>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-neutro">Divisão por função estimada pela composição do quadro; fica exata quando a base de vagas do recrutamento for importada.</p>
+      <label className="flex items-center justify-between gap-2 text-xs">Prazo para o RH
+        <input type="date" value={prazo} min={hoje} onChange={(e) => setPrazo(e.target.value)} className="rounded-lg border border-borda bg-fundo px-2 py-1.5" />
+      </label>
+      <textarea aria-label="Mensagem ao RH" rows={2} value={msg} onChange={(e) => setMsg(e.target.value)} className="rounded-lg border border-borda bg-fundo px-2 py-1.5 text-xs" />
+      <button onClick={enviar} disabled={pend || total === 0} className="min-h-10 w-full rounded-lg bg-laranja px-4 text-sm font-bold text-black disabled:opacity-50">
+        {pend ? 'Enviando…' : `Comunicar RH (${total} vaga${total === 1 ? '' : 's'})`}
+      </button>
+      {res?.ok && <p role="status" className="text-xs text-bom">✔ {res.ok}</p>}
+      {res?.erro && <p role="alert" className="text-xs text-ruim">⚠ {res.erro}</p>}
+    </fieldset>
+  )
+}
+
 export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoInicial = false, destaque = false }: {
   s: SetorInfo; media: number; valorHora?: number; podeDecidir: boolean; hoje: string; abertoInicial?: boolean; destaque?: boolean
 }) {
@@ -94,10 +136,8 @@ export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoIn
   const compensar = s.quadrante === 'Compensar folgas' || s.quadrante === 'Sob controle'
   const prazo = new Date(new Date(hoje + 'T12:00:00').getTime() + 14 * 864e5).toISOString().slice(0, 10)
   const enviar = () => iniciar(async () => {
-    const tipo = compensar ? 'folgas' : 'contratar'
     setRes(await enviarDecisoes([{ setor: s.id, colabs: sel }], {
-      tipo, titulo: tipo === 'contratar' ? `Repor ${s.vagas} vaga(s) e compensar os maiores bancos` : 'Programar folgas para os maiores bancos',
-      descricao: ACAO[s.quadrante], meta: 10, prazo,
+      tipo: 'folgas', titulo: 'Programar folgas para os maiores bancos', descricao: ACAO[s.quadrante], meta: 10, prazo,
     }))
   })
   return (
@@ -115,7 +155,8 @@ export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoIn
           </div>
           <p className="text-xs text-texto/80">{ACAO[s.quadrante]}</p>
           {compensar ? <SimCompensar s={s} media={media} valorHora={valorHora} /> : <SimContratar s={s} media={media} />}
-          {podeDecidir && (
+          {podeDecidir && !compensar && <ComunicarRH s={s} hoje={hoje} />}
+          {podeDecidir && compensar && (
             <fieldset>
               <legend className="mb-1 text-xs font-semibold text-suave">Maiores bancos · marque quem comunicar ao gestor</legend>
               <div className="grid max-h-48 gap-1 overflow-y-auto">
