@@ -13,55 +13,111 @@ const ACAO: Record<string, string> = {
   'Repor vagas': 'Há vagas, mas o banco ainda está controlado. Repor antes que vire banco.',
   'Sob controle': 'Quadro e banco dentro do esperado. Só acompanhar.',
 }
+const JORNADA = 8.8
 const fh = (h: number) => `${Math.round(h).toLocaleString('pt-BR')} h`
+const f1 = (h: number) => h.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
-export function SetorCard({ s, media, podeDecidir, hoje }: { s: SetorInfo; media: number; podeDecidir: boolean; hoje: string }) {
-  const [aberto, setAberto] = useState(false)
+// Simulação de CONTRATAR: cada contratado divide o banco e absorve parte das horas extras
+function SimContratar({ s, media }: { s: SetorInfo; media: number }) {
+  const [n, setN] = useState(Math.min(Math.max(1, s.vagas), 3))
+  const novoHp = s.horas / (s.pessoas + n)
+  const quedaSemana = n * Math.max(1, s.hp * 0.08)
+  const semanas = s.hp > media ? Math.ceil(((s.hp - media) * s.pessoas) / Math.max(1, quedaSemana)) : 0
+  return (
+    <div className="rounded-lg bg-superficie p-3">
+      <div className="flex items-center justify-between gap-2 text-sm"><span className="font-semibold">E se contratarmos?</span>
+        <span className="flex items-center gap-2">
+          <button aria-label="Contratar uma pessoa a menos" onClick={() => setN(Math.max(1, n - 1))} className="h-8 w-8 rounded border border-borda">−</button>
+          <span className="w-24 text-center font-bold" aria-live="polite">{n} pessoa(s)</span>
+          <button aria-label="Contratar uma pessoa a mais" onClick={() => setN(Math.min(Math.max(s.vagas, 1) + 5, n + 1))} className="h-8 w-8 rounded border border-borda">+</button>
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-suave">
+        Banco por pessoa cai de {f1(s.hp)} h para {f1(novoHp)} h na divisão
+        {semanas ? ` e o setor sai do quadrante em ~${semanas} semana(s)` : ''}. {n > s.vagas ? `Atenção: ${n - s.vagas} acima das vagas abertas (aumento de quadro). ` : ''}Estimativa simples, para conversa.
+      </p>
+    </div>
+  )
+}
+
+// Simulação de COMPENSAR: folgas por pessoa, sem contratar
+function SimCompensar({ s, media, valorHora }: { s: SetorInfo; media: number; valorHora: number }) {
+  const precisa = Math.max(0, Math.ceil((s.hp - media) / JORNADA))
+  const [dias, setDias] = useState(Math.max(1, Math.min(precisa || 1, 5)))
+  const [semanas, setSemanas] = useState(4)
+  const comp = Math.min(s.horas, s.pessoas * dias * JORNADA)
+  const novoHp = (s.horas - comp) / Math.max(1, s.pessoas)
+  const sai = novoHp <= media
+  const porSemana = Math.ceil((s.pessoas * dias) / semanas)
+  const carga = porSemana / Math.max(1, s.pessoas)
+  return (
+    <div className="rounded-lg bg-superficie p-3">
+      <p className="text-sm font-semibold">E se compensarmos?</p>
+      <div className="mt-2 grid gap-2 text-xs">
+        <label className="flex items-center justify-between gap-2">Folgas por pessoa
+          <span className="flex items-center gap-2">
+            <button aria-label="Um dia a menos" onClick={() => setDias(Math.max(1, dias - 1))} className="h-8 w-8 rounded border border-borda">−</button>
+            <span className="w-16 text-center text-sm font-bold" aria-live="polite">{dias} dia(s)</span>
+            <button aria-label="Um dia a mais" onClick={() => setDias(Math.min(15, dias + 1))} className="h-8 w-8 rounded border border-borda">+</button>
+          </span>
+        </label>
+        <label className="flex items-center justify-between gap-2">Em
+          <span className="flex items-center gap-2">
+            <button aria-label="Uma semana a menos" onClick={() => setSemanas(Math.max(1, semanas - 1))} className="h-8 w-8 rounded border border-borda">−</button>
+            <span className="w-16 text-center text-sm font-bold" aria-live="polite">{semanas} sem.</span>
+            <button aria-label="Uma semana a mais" onClick={() => setSemanas(Math.min(12, semanas + 1))} className="h-8 w-8 rounded border border-borda">+</button>
+          </span>
+        </label>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Horas compensadas</p><p className="text-sm font-bold">{fh(comp)}</p></div>
+        <div className={`rounded p-2 ${sai ? 'bg-bom/10' : 'bg-superficie-2'}`}><p className="text-suave">Banco por pessoa</p><p className={`text-sm font-bold ${sai ? 'text-bom' : ''}`}>{f1(s.hp)} → {f1(novoHp)} h</p></div>
+        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Folgas por semana</p><p className="text-sm font-bold">{porSemana} ({Math.round(carga * 100)}% da equipe fora)</p></div>
+        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Passivo evitado</p><p className="text-sm font-bold">{brl(comp * valorHora)}</p></div>
+      </div>
+      <p className="mt-2 text-xs text-suave">
+        {sai ? '✔ O setor volta para a média e sai do quadrante.' : `Para voltar à média (${f1(media)} h por pessoa) são ${precisa} dia(s) de folga por pessoa.`}
+        {carga > 0.2 ? ' ⚠ Mais de 20% da equipe fora por semana: confirme a cobertura dos turnos.' : ''}
+      </p>
+    </div>
+  )
+}
+
+export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoInicial = false, destaque = false }: {
+  s: SetorInfo; media: number; valorHora?: number; podeDecidir: boolean; hoje: string; abertoInicial?: boolean; destaque?: boolean
+}) {
+  const [aberto, setAberto] = useState(abertoInicial)
   const [sel, setSel] = useState<number[]>(s.topo.filter((p) => p.horas >= 100).map((p) => p.id))
-  const [contratar, setContratar] = useState(Math.min(s.vagas, 3))
   const [res, setRes] = useState<Retorno>(null)
   const [pend, iniciar] = useTransition()
-  // Simulação simples: cada contratado absorve ~ a hora extra média por pessoa do setor
-  const novoHp = s.horas / (s.pessoas + contratar)
-  const quedaSemana = contratar * Math.max(1, s.hp * 0.08)
-  const semanas = s.hp > media ? Math.ceil((s.hp - media) * s.pessoas / Math.max(1, quedaSemana)) : 0
+  const compensar = s.quadrante === 'Compensar folgas' || s.quadrante === 'Sob controle'
   const prazo = new Date(new Date(hoje + 'T12:00:00').getTime() + 14 * 864e5).toISOString().slice(0, 10)
   const enviar = () => iniciar(async () => {
-    const tipo = s.quadrante === 'Contratar' || s.quadrante === 'Repor vagas' ? 'contratar' : 'folgas'
+    const tipo = compensar ? 'folgas' : 'contratar'
     setRes(await enviarDecisoes([{ setor: s.id, colabs: sel }], {
       tipo, titulo: tipo === 'contratar' ? `Repor ${s.vagas} vaga(s) e compensar os maiores bancos` : 'Programar folgas para os maiores bancos',
       descricao: ACAO[s.quadrante], meta: 10, prazo,
     }))
   })
   return (
-    <div className={`overflow-hidden rounded-xl border ${aberto ? 'border-laranja bg-[#1E1A17]' : 'border-borda bg-superficie-2'}`}>
+    <div className={`overflow-hidden rounded-xl border ${aberto || destaque ? 'border-laranja bg-[#1E1A17]' : 'border-borda bg-superficie-2'}`}>
       <button onClick={() => setAberto(!aberto)} aria-expanded={aberto} className="block w-full px-4 py-3 text-left">
         <span className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{s.nome}</span><span aria-hidden="true" className="text-xs text-neutro">{aberto ? '▲' : '▼'}</span></span>
-        <span className="mt-1 block text-xs text-suave">{s.vagas} vaga(s) · {(s.defasagem * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% de defasagem · {s.hp.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h por pessoa · {fh(s.horas)}</span>
+        <span className="mt-1 block text-xs text-suave">{s.quadrante} · {s.vagas} vaga(s) · {(s.defasagem * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% de defasagem · {f1(s.hp)} h por pessoa · {fh(s.horas)}</span>
       </button>
       {aberto && (
         <div className="grid gap-3 px-4 pb-4">
           <div className="grid grid-cols-2 gap-2 text-sm">
-            {[['Vagas em aberto', `${s.vagas} de ${s.limite}`], ['Pessoas', String(s.pessoas)], ['Dias de folga', Math.round(s.horas / 8.8).toLocaleString('pt-BR')], ['De férias', String(s.ferias)]].map(([t, v]) => (
+            {[['Vagas em aberto', `${s.vagas} de ${s.limite}`], ['Pessoas', String(s.pessoas)], ['Dias de folga no banco', Math.round(s.horas / JORNADA).toLocaleString('pt-BR')], ['De férias', String(s.ferias)]].map(([t, v]) => (
               <div key={t} className="rounded-lg bg-superficie p-2"><p className="text-[11px] text-suave">{t}</p><p className="font-bold">{v}</p></div>
             ))}
           </div>
           <p className="text-xs text-texto/80">{ACAO[s.quadrante]}</p>
-          {s.vagas > 0 && (
-            <div className="rounded-lg bg-superficie p-3">
-              <div className="flex items-center justify-between gap-2 text-sm"><span className="font-semibold">E se contratarmos?</span>
-                <span className="flex items-center gap-2">
-                  <button aria-label="Menos uma" onClick={() => setContratar(Math.max(0, contratar - 1))} className="h-8 w-8 rounded border border-borda">−</button>
-                  <span className="w-20 text-center font-bold">{contratar} pessoa(s)</span>
-                  <button aria-label="Mais uma" onClick={() => setContratar(Math.min(s.vagas, contratar + 1))} className="h-8 w-8 rounded border border-borda">+</button>
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-suave">Banco por pessoa cai de {s.hp.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h para {novoHp.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h na divisão{semanas ? ` e o setor sai do quadrante em ~${semanas} semana(s)` : ''}. Estimativa simples, para conversa.</p>
-            </div>
-          )}
+          {compensar ? <SimCompensar s={s} media={media} valorHora={valorHora} /> : <SimContratar s={s} media={media} />}
           {podeDecidir && (
             <fieldset>
-              <legend className="mb-1 text-xs font-semibold text-suave">Pessoas para comunicar ao gestor</legend>
+              <legend className="mb-1 text-xs font-semibold text-suave">Maiores bancos · marque quem comunicar ao gestor</legend>
               <div className="grid max-h-48 gap-1 overflow-y-auto">
                 {s.topo.map((p) => (
                   <label key={p.id} className="flex items-center gap-2 rounded bg-superficie px-2 py-1.5 text-xs">
