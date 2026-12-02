@@ -43,25 +43,31 @@ function SimContratar({ s, media }: { s: SetorInfo; media: number }) {
   )
 }
 
-// Simulação de COMPENSAR: folgas por pessoa, sem contratar
-function SimCompensar({ s, media, valorHora }: { s: SetorInfo; media: number; valorHora: number }) {
-  const precisa = Math.max(0, Math.ceil((s.hp - media) / JORNADA))
-  const [dias, setDias] = useState(Math.max(1, Math.min(precisa || 1, 5)))
+// Simulação de COMPENSAR: calcula só com os colaboradores selecionados na lista
+function SimCompensar({ s, media, valorHora, escolhidos }: { s: SetorInfo; media: number; valorHora: number; escolhidos: Pessoa[] }) {
+  const zerar = Math.ceil(Math.max(0, ...escolhidos.map((p) => p.horas)) / JORNADA)
+  const [dias, setDias] = useState(Math.max(1, Math.min(zerar || 1, 5)))
   const [semanas, setSemanas] = useState(4)
-  const comp = Math.min(s.horas, s.pessoas * dias * JORNADA)
-  const novoHp = (s.horas - comp) / Math.max(1, s.pessoas)
-  const sai = novoHp <= media
-  const porSemana = Math.ceil((s.pessoas * dias) / semanas)
+  if (!escolhidos.length) {
+    return <div className="rounded-lg bg-superficie p-3 text-xs text-suave"><p className="text-sm font-semibold text-texto">E se compensarmos?</p><p className="mt-1">Marque na lista quem vai folgar para ver a simulação.</p></div>
+  }
+  const n = escolhidos.length
+  const antes = escolhidos.reduce((t, p) => t + p.horas, 0)
+  const comp = escolhidos.reduce((t, p) => t + Math.min(p.horas, dias * JORNADA), 0)
+  const zerados = escolhidos.filter((p) => p.horas <= dias * JORNADA).length
+  const novoHpSetor = (s.horas - comp) / Math.max(1, s.pessoas)
+  const sai = novoHpSetor <= media
+  const porSemana = Math.ceil((n * dias) / semanas)
   const carga = porSemana / Math.max(1, s.pessoas)
   return (
     <div className="rounded-lg bg-superficie p-3">
-      <p className="text-sm font-semibold">E se compensarmos?</p>
+      <p className="text-sm font-semibold">E se compensarmos? <span className="font-normal text-suave">· {n} colaborador(es) selecionado(s)</span></p>
       <div className="mt-2 grid gap-2 text-xs">
         <label className="flex items-center justify-between gap-2">Folgas por pessoa
           <span className="flex items-center gap-2">
             <button aria-label="Um dia a menos" onClick={() => setDias(Math.max(1, dias - 1))} className="h-8 w-8 rounded border border-borda">−</button>
             <span className="w-16 text-center text-sm font-bold" aria-live="polite">{dias} dia(s)</span>
-            <button aria-label="Um dia a mais" onClick={() => setDias(Math.min(15, dias + 1))} className="h-8 w-8 rounded border border-borda">+</button>
+            <button aria-label="Um dia a mais" onClick={() => setDias(Math.min(30, dias + 1))} className="h-8 w-8 rounded border border-borda">+</button>
           </span>
         </label>
         <label className="flex items-center justify-between gap-2">Em
@@ -73,13 +79,15 @@ function SimCompensar({ s, media, valorHora }: { s: SetorInfo; media: number; va
         </label>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Horas compensadas</p><p className="text-sm font-bold">{fh(comp)}</p></div>
-        <div className={`rounded p-2 ${sai ? 'bg-bom/10' : 'bg-superficie-2'}`}><p className="text-suave">Banco por pessoa</p><p className={`text-sm font-bold ${sai ? 'text-bom' : ''}`}>{f1(s.hp)} → {f1(novoHp)} h</p></div>
+        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Banco dos selecionados</p><p className="text-sm font-bold">{fh(antes)} → {fh(antes - comp)}</p></div>
+        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Zeram o banco</p><p className="text-sm font-bold">{zerados} de {n}</p></div>
+        <div className={`rounded p-2 ${sai ? 'bg-bom/10' : 'bg-superficie-2'}`}><p className="text-suave">Média do setor por pessoa</p><p className={`text-sm font-bold ${sai ? 'text-bom' : ''}`}>{f1(s.hp)} → {f1(novoHpSetor)} h</p></div>
         <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Folgas por semana</p><p className="text-sm font-bold">{porSemana} ({Math.round(carga * 100)}% da equipe fora)</p></div>
-        <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Passivo evitado</p><p className="text-sm font-bold">{brl(comp * valorHora)}</p></div>
+        <div className="col-span-2 rounded bg-superficie-2 p-2"><p className="text-suave">Horas compensadas · passivo evitado</p><p className="text-sm font-bold">{fh(comp)} · {brl(comp * valorHora)}</p></div>
       </div>
       <p className="mt-2 text-xs text-suave">
-        {sai ? '✔ O setor volta para a média e sai do quadrante.' : `Para voltar à média (${f1(media)} h por pessoa) são ${precisa} dia(s) de folga por pessoa.`}
+        {zerados < n ? `Para zerar todos os selecionados são ${zerar} dia(s) de folga para quem tem mais banco. ` : '✔ Todos os selecionados zeram o banco. '}
+        {sai ? '✔ O setor volta para a média e sai do quadrante.' : `O setor ainda fica acima da média (${f1(media)} h por pessoa).`}
         {carga > 0.2 ? ' ⚠ Mais de 20% da equipe fora por semana: confirme a cobertura dos turnos.' : ''}
       </p>
     </div>
@@ -154,26 +162,38 @@ export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoIn
             ))}
           </div>
           <p className="text-xs text-texto/80">{ACAO[s.quadrante]}</p>
-          {compensar ? <SimCompensar s={s} media={media} valorHora={valorHora} /> : <SimContratar s={s} media={media} />}
+          {!compensar && <SimContratar s={s} media={media} />}
           {podeDecidir && !compensar && <ComunicarRH s={s} hoje={hoje} />}
-          {podeDecidir && compensar && (
+          {compensar && (
             <fieldset>
-              <legend className="mb-1 text-xs font-semibold text-suave">Maiores bancos · marque quem comunicar ao gestor</legend>
+              <legend className="mb-1 flex w-full items-center justify-between gap-2 text-xs font-semibold text-suave">
+                <span>Maiores bancos · marque quem vai folgar</span>
+                <span className="flex gap-2 font-normal">
+                  <button type="button" onClick={() => setSel(s.topo.map((p) => p.id))} className="underline">todos</button>
+                  <button type="button" onClick={() => setSel([])} className="underline">nenhum</button>
+                </span>
+              </legend>
               <div className="grid max-h-48 gap-1 overflow-y-auto">
                 {s.topo.map((p) => (
-                  <label key={p.id} className="flex items-center gap-2 rounded bg-superficie px-2 py-1.5 text-xs">
+                  <label key={p.id} className={`flex items-center gap-2 rounded px-2 py-1.5 text-xs ${sel.includes(p.id) ? 'bg-laranja/10' : 'bg-superficie'}`}>
                     <input type="checkbox" checked={sel.includes(p.id)} onChange={() => setSel(sel.includes(p.id) ? sel.filter((x) => x !== p.id) : [...sel, p.id])} className="accent-[var(--cor-laranja)]" />
                     <span className="flex-1">{p.nome} <span className="text-suave">· {p.funcao}</span></span><strong>{fh(p.horas)}</strong>
                   </label>
                 ))}
               </div>
-              <button onClick={enviar} disabled={pend || !sel.length} className="mt-2 min-h-10 w-full rounded-lg bg-laranja px-4 text-sm font-bold text-black disabled:opacity-50">{pend ? 'Enviando…' : `Comunicar gestor (${sel.length})`}</button>
+            </fieldset>
+          )}
+          {compensar && <SimCompensar s={s} media={media} valorHora={valorHora} escolhidos={s.topo.filter((p) => sel.includes(p.id))} />}
+          {podeDecidir && compensar && (
+            <div>
+              <button onClick={enviar} disabled={pend || !sel.length} className="min-h-10 w-full rounded-lg bg-laranja px-4 text-sm font-bold text-black disabled:opacity-50">{pend ? 'Enviando…' : `Comunicar gestor (${sel.length})`}</button>
               {res?.ok && <p role="status" className="mt-2 text-xs text-bom">✔ {res.ok}</p>}
               {res?.erro && <p role="alert" className="mt-2 text-xs text-ruim">⚠ {res.erro}</p>}
-            </fieldset>
+            </div>
           )}
         </div>
       )}
     </div>
   )
+}
 }
