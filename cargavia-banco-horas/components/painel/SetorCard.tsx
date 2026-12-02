@@ -6,7 +6,7 @@ type Pessoa = { id: number; nome: string; funcao: string; horas: number }
 export type SetorInfo = {
   id: number; nome: string; quadrante: string; defasagem: number; vagas: number; limite: number; ocupado: number
   pessoas: number; horas: number; hp: number; ferias: number; topo: Pessoa[]
-  // Vagas abertas por função (estimadas pela composição do quadro até a base do recrutamento ser importada)
+  // Vagas abertas por função (cadastro public.vagas)
   funcoes: { funcao: string; vagas: number; pessoas: number }[]
 }
 const ACAO: Record<string, string> = {
@@ -120,7 +120,6 @@ function ComunicarRH({ s, hoje }: { s: SetorInfo; hoje: string }) {
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-neutro">Divisão por função estimada pela composição do quadro; fica exata quando a base de vagas do recrutamento for importada.</p>
       <label className="flex items-center justify-between gap-2 text-xs">Prazo para o RH
         <input type="date" value={prazo} min={hoje} onChange={(e) => setPrazo(e.target.value)} className="rounded-lg border border-borda bg-fundo px-2 py-1.5" />
       </label>
