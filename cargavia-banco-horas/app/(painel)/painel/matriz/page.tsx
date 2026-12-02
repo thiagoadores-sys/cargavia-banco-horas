@@ -36,7 +36,7 @@ export default async function Matriz({ searchParams }: { searchParams: SP }) {
     if (l.length < 10) l.push({ id: p.colaboradores.id, nome: p.colaboradores.nome, funcao: p.colaboradores.funcao, horas: Number(p.horas) })
     topo.set(p.setor_id, l)
   }
-  const funcoes = await vagasPorFuncao(ctx.supabase, mat)
+  const funcoes = await vagasPorFuncao(ctx.supabase, mat, ctx.filtros.semana)
   const setores: SetorInfo[] = mat.map((m) => ({
     id: m.setor_id, nome: `${m.setor} · ${m.unidade}`, quadrante: quad(m.defasagem_pct, m.horas_por_colab), defasagem: m.defasagem_pct,
     vagas: m.vagas, limite: m.limite, ocupado: m.ocupado, pessoas: m.colaboradores, horas: m.horas, hp: m.horas_por_colab, ferias: m.ferias,
