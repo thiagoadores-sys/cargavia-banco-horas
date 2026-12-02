@@ -113,7 +113,7 @@ export function MatrizInterativa({ setores, media, limite, valorHora, podeDecidi
           ) : (
             <div className="rounded-2xl border border-dashed border-borda p-6 text-sm text-suave">
               <p className="font-semibold text-texto">Clique num ponto do gráfico</p>
-              <p className="mt-1">O setor abre aqui com vagas, pessoas, maiores bancos, a simulação ({quad === 'Contratar' || quad === 'Repor vagas' ? '“E se contratarmos?”' : '“E se compensarmos?”'}) e o botão para comunicar o gestor.</p>
+              <p className="mt-1">{quad === 'Contratar' || quad === 'Repor vagas' ? 'O setor abre aqui com as funções que têm vagas abertas, a simulação “E se contratarmos?” e o botão para comunicar o RH.' : 'O setor abre aqui com os maiores bancos, a simulação “E se compensarmos?” e o botão para comunicar o gestor.'}</p>
             </div>
           )}
         </aside>
