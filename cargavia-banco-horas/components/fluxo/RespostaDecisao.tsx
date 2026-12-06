@@ -7,7 +7,7 @@ import { campo } from '@/lib/ui'
 const b = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold'
 
 // Aceitar · propor outra data · recusar (com motivo obrigatório)
-export function RespostaDecisao({ id, hoje }: { id: string; hoje: string }) {
+export function RespostaDecisao({ id, hoje, semAceitar = false }: { id: string; hoje: string; semAceitar?: boolean }) {
   const [modo, setModo] = useState<'nada' | 'propor' | 'recusar'>('nada')
   const [estado, acao, pendente] = useActionState<Retorno, FormData>(responderDecisao, null)
   if (estado?.ok) return <p role="status" className="mt-3 text-sm font-semibold text-bom">✔ {estado.ok}</p>
@@ -16,7 +16,7 @@ export function RespostaDecisao({ id, hoje }: { id: string; hoje: string }) {
       <input type="hidden" name="id" value={id} />
       {modo === 'nada' && (
         <div className="flex flex-wrap gap-2">
-          <button name="acao" value="aceitar" disabled={pendente} className={`${b} bg-laranja text-black hover:bg-laranja-forte`}>Aceitar</button>
+          {!semAceitar && <button name="acao" value="aceitar" disabled={pendente} className={`${b} bg-laranja text-black hover:bg-laranja-forte`}>Aceitar</button>}
           <button type="button" onClick={() => setModo('propor')} className={`${b} border border-borda hover:border-laranja`}>Propor outra data</button>
           <button type="button" onClick={() => setModo('recusar')} className={`${b} border border-ruim/60 text-ruim hover:bg-ruim/10`}>Recusar</button>
         </div>

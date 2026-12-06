@@ -4,6 +4,7 @@ import { Aviso, Cabecalho, Selo, StatusTxt } from '@/components/fluxo/ui'
 import { RespostaDecisao } from '@/components/fluxo/RespostaDecisao'
 import { TIPOS, dataCurta, hoje, pctTxt } from '@/lib/fluxo'
 import { carregarDecisoes } from '@/lib/decisoes'
+import { progresso } from '@/lib/processos'
 import { exigir } from '@/lib/perfil'
 
 export const metadata: Metadata = { title: 'Decisões' }
@@ -27,14 +28,19 @@ export default async function DecisoesGestor({ searchParams }: { searchParams: P
             <h2 className="mt-2 text-lg font-bold">{d.titulo}</h2>
             {d.descricao && <p className="mt-1 text-sm text-suave">{d.descricao}</p>}
             <p className="mt-2 text-xs text-suave">Prazo {dataCurta(d.prazo)} · meta −{Math.round(d.meta_reducao * 100)}%{d.medicao ? ` · medido: ${pctTxt(d.medicao.variacao)}` : ''}</p>
-            {d.status === 'aguardando' && <RespostaDecisao id={d.id} hoje={hoje()} />}
+            {d.tipo === 'processos' && ['aguardando', 'execucao'].includes(d.status) && (
+              <Link href={`/gestor/decisoes/${d.id}/plano`} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-[#60A5FA] px-4 text-sm font-bold text-black">
+                {d.status === 'aguardando' ? (d.plano_processos ? 'Continuar o plano de revisão →' : 'Montar o plano de revisão →') : `Atualizar andamento do plano (${progresso(d.plano_processos).feitas} de ${progresso(d.plano_processos).total}) →`}
+              </Link>
+            )}
+            {d.status === 'aguardando' && <RespostaDecisao id={d.id} hoje={hoje()} semAceitar={d.tipo === 'processos'} />}
             {d.status === 'justificar' && (
               <Link href={`/gestor/decisoes/${d.id}/justificar`} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-ruim px-4 text-sm font-bold text-black">
                 Justificar até {d.prazo_justificativa ? dataCurta(d.prazo_justificativa) : 'o prazo'} →
               </Link>
             )}
             {d.motivo && <p className="mt-3 text-sm"><strong>Sua recusa:</strong> {d.motivo}{d.resposta ? ` · “${d.resposta}”` : ''}</p>}
-            {!d.motivo && d.resposta && d.status !== 'aguardando' && <p className="mt-3 text-sm text-suave">Sua resposta: “{d.resposta}”</p>}
+            {!d.motivo && d.resposta && d.status !== 'aguardando' && d.tipo !== 'processos' && <p className="mt-3 text-sm text-suave">Sua resposta: “{d.resposta}”</p>}
           </article>
         ))}
       </div>

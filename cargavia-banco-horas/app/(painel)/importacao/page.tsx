@@ -9,6 +9,12 @@ import { card } from '@/lib/ui'
 export const metadata: Metadata = { title: 'Importar dados' }
 type Imp = { id: number; base: string; arquivo: string; semana_id: number | null; linhas: number; importadas: number; ignoradas: number; criado_em: string; detalhe: Record<string, number | boolean | string> }
 const fd = (d: string) => d.split('-').reverse().join('/')
+// Bases de importação: todas com período de apuração definido pelo cliente
+const BASES = [
+  ['Banco de horas', 'Saldo + filial, função, escala e salário-hora', true], ['Férias e afastamentos', 'Também pela situação no cadastro', false],
+  ['Vagas em aberto', 'Relatório do recrutamento', false], ['Quadro: limite × real', 'Limite aprovado × ocupado por função', false],
+  ['Horas extras (folha e rescisão)', 'Horas pagas no período', false], ['Turnover', 'Admissões e desligamentos', false],
+] as const
 
 export default async function Importacao() {
   const { supabase, perfil } = await perfilAtual()
@@ -25,6 +31,14 @@ export default async function Importacao() {
     <>
       <Cabecalho kicker="Gestão · importar dados" titulo="Um arquivo só: saldo e cadastro de cada colaborador"
         sub="Envie o relatório do banco de horas exportado do sistema de ponto para o período de apuração que quiser. Ele já traz filial, função, escala e salário-hora: o painel atualiza o cadastro e o saldo juntos, depois de mostrar a prévia." />
+      <div className="mb-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {BASES.map(([n, d, ativa]) => (
+          <div key={n} className={`rounded-xl border p-3 ${ativa ? 'border-laranja bg-[#1E1A17]' : 'border-borda bg-superficie opacity-70'}`}>
+            <p className="text-sm font-semibold">{n}</p><p className="text-xs text-suave">{d}</p>
+            <p className={`mt-1 text-[11px] font-bold ${ativa ? 'text-laranja' : 'text-neutro'}`}>{ativa ? 'Disponível · período de apuração livre' : 'Próxima etapa · com período de apuração'}</p>
+          </div>
+        ))}
+      </div>
       <section className={`${card} mb-6 p-5`}>
         <h2 className="mb-3 font-semibold">Importar banco de horas</h2>
         <Importador base={(base ?? []).map((b: { matricula: string; nome: string; horas: number | null }) => ({ ...b, horas: b.horas === null ? null : Number(b.horas) }))} periodos={periodos} hoje={hoje} />

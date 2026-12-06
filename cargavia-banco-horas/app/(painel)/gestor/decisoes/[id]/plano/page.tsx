@@ -1,0 +1,39 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+import { PlanoProcessosForm } from '@/components/fluxo/PlanoProcessosForm'
+import { dataCurta, hoje, horasTxt } from '@/lib/fluxo'
+import { carregarDecisoes } from '@/lib/decisoes'
+import { exigir } from '@/lib/perfil'
+import { pedidos } from '@/lib/processos'
+
+export const metadata: Metadata = { title: 'Plano de revisão de processos' }
+
+export default async function PlanoRevisao({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const { supabase } = await exigir(['gestor', 'mestre', 'rh'])
+  const [d] = await carregarDecisoes(supabase, { id })
+  if (!d || d.tipo !== 'processos') notFound()
+  const { data: sem } = await supabase.rpc('semana_atual')
+  const { data: top } = await supabase.rpc('f_topo_setores', { p_semana: sem, p_setores: [d.setor_id] })
+  const pessoas = ((top ?? []) as { nome: string; funcao: string; horas: number }[]).slice(0, 6).map((x) => ({ ...x, horas: Number(x.horas) }))
+  const editavel = d.status === 'aguardando' || d.status === 'execucao'
+
+  return (
+    <>
+      <Link href="/gestor/decisoes" className="text-sm text-suave hover:text-texto">← Decisões</Link>
+      <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-[#93C5FD]">Rever processos e redistribuir tarefas · {d.setor}</p>
+      <h1 className="mt-1 text-2xl font-bold">Plano de revisão do setor</h1>
+      <p className="mt-1 max-w-3xl text-sm text-suave">
+        O quadro está completo e o banco continua alto: o excesso costuma vir do jeito que o trabalho está organizado. Use o roteiro para entender a causa com a equipe,
+        defina ações com responsável e prazo e acompanhe o andamento por aqui. Banco do setor no pedido: {horasTxt(d.banco_inicial)} · prazo {dataCurta(d.prazo)}.
+      </p>
+      <div className="mt-5">
+        {editavel ? (
+          <PlanoProcessosForm id={d.id} inicial={d.plano_processos ?? null} pedidos={pedidos(d.descricao)} pessoas={pessoas}
+            metaSugerida={d.meta_reducao} prazo={d.prazo} hoje={hoje()} enviado={d.status === 'execucao'} />
+        ) : <p className="text-sm text-suave">Esta decisão está como “{d.status}” e o plano não pode mais ser editado.</p>}
+      </div>
+    </>
+  )
+}

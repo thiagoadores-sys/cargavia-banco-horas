@@ -104,3 +104,14 @@ export async function marcarLidas() {
   revalidatePath('/', 'layout')
   redirect('/notificacoes')
 }
+
+// Gestor: plano de revisão de processos (rascunho ou envio; depois do envio, atualiza o andamento)
+export async function salvarPlanoProcessos(_: Retorno, f: FormData): Promise<Retorno> {
+  const enviar = s(f, 'enviar') === '1'
+  let plano: unknown
+  try { plano = JSON.parse(s(f, 'plano')) } catch { return { erro: 'Plano inválido.' } }
+  const { erro } = await rpc('f_decisao_plano', { p_id: s(f, 'id'), p_plano: plano, p_enviar: enviar })
+  if (erro) return { erro }
+  revalidatePath('/gestor', 'layout'); revalidatePath('/decisoes', 'layout')
+  return { ok: enviar ? 'Plano enviado à Presidência. Atualize o andamento das ações por aqui.' : 'Salvo.' }
+}

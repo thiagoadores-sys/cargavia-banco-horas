@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { avaliarDecisao, medir } from '@/app/actions/fluxo'
 import { Aviso, Selo, StatusTxt, btnPerigo, btnPrim, btnSec } from '@/components/fluxo/ui'
+import { PlanoProcessosVisao } from '@/components/fluxo/PlanoProcessosVisao'
 import { TIPOS, dataCurta, dataHora, horasTxt, pctTxt, type Evento } from '@/lib/fluxo'
 import { carregarDecisoes } from '@/lib/decisoes'
 import { exigir, podeDecidir } from '@/lib/perfil'
@@ -58,6 +59,9 @@ export default async function DecisaoDetalhe({ params, searchParams }: { params:
               {d.nova_data && <p className="mt-1"><strong>Data proposta:</strong> {dataCurta(d.nova_data)}</p>}
             </div>
           )}
+          {d.tipo === 'processos' && (d.plano_processos ? <PlanoProcessosVisao p={d.plano_processos} /> : (
+            <p className="mt-5 rounded-xl border border-borda p-4 text-sm text-suave">O gestor ainda não enviou o plano de revisão. Ele recebe um roteiro de diagnóstico, monta as ações com responsável e prazo e o plano aparece aqui.</p>
+          ))}
           {d.justificativa && (
             <div className="mt-4 rounded-xl border border-laranja/40 bg-laranja/5 p-4 text-sm">
               <p className="text-xs font-bold uppercase tracking-wider text-laranja">Justificativa do gestor</p>

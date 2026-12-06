@@ -7,6 +7,7 @@ export type Decisao = {
   nova_data: string | null; prazo_justificativa: string | null
   justificativa: { motivos: string[]; texto: string; plano: string[]; novo_prazo: string | null; quando?: string } | null
   tentativas: number
+  plano_processos?: import('@/lib/processos').PlanoProcessos | null
 }
 export type Medicao = { decisao_id: string; banco_inicial: number; banco_final: number; variacao: number; meta: number; resultado: string; externo_aceito: boolean; medido_em: string }
 export type Evento = { id: number; decisao_id: string; quando: string; autor: string | null; tipo: string; texto: string }

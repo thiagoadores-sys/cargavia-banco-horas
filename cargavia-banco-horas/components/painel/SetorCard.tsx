@@ -1,6 +1,7 @@
 'use client'
 import { useState, useTransition } from 'react'
 import { enviarDecisoes, priorizarVagas, type Retorno } from '@/app/actions/extra'
+import { ROTEIRO as ROTEIRO_PROCESSOS } from '@/lib/processos'
 
 type Pessoa = { id: number; nome: string; funcao: string; horas: number }
 export type SetorInfo = {
@@ -16,14 +17,7 @@ const ACAO: Record<string, string> = {
   'Sob controle': 'Quadro e banco dentro do esperado. Só acompanhar.',
   'Rever processos': 'Setor administrativo com quadro completo e banco alto: o excesso costuma vir do processo, não da falta de gente. Antes de só compensar, revise o fluxo e redistribua as tarefas.',
 }
-const ROTEIRO = [
-  'Mapear as atividades que mais geram hora extra',
-  'Ver se tarefas críticas estão concentradas em poucas pessoas',
-  'Escalonar picos de fechamento (mês, folha, faturamento)',
-  'Cortar retrabalho e aprovações em excesso',
-  'Automatizar tarefas manuais e repetitivas',
-  'Redistribuir tarefas para quem tem menos banco',
-]
+const ROTEIRO = ROTEIRO_PROCESSOS.map((r) => r.titulo as string)
 const JORNADA = 8.8
 const fh = (h: number) => `${Math.round(h).toLocaleString('pt-BR')} h`
 const f1 = (h: number) => h.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
