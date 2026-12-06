@@ -41,6 +41,7 @@ function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
   const gestao: Item[] = []
   if (papel === 'rh' || papel === 'mestre' || admin) gestao.push({ href: '/importacao', rotulo: 'Importar dados', icone: 'imp' })
   if (papel !== 'gestor' && papel !== 'rh') gestao.push({ href: '/metas', rotulo: 'Metas', icone: 'meta' })
+  if (papel !== 'gestor') gestao.push({ href: '/regras', rotulo: 'Parametrização', icone: 'custo' })
   if (papel !== 'gestor') gestao.push({ href: '/custos', rotulo: 'Regras de custo', icone: 'custo' })
   if (admin) gestao.push({ href: '/admin/usuarios', rotulo: 'Usuários e acessos', icone: 'usu' }, { href: '/auditoria', rotulo: 'Auditoria e LGPD', icone: 'aud' })
   fim.unshift(...gestao)
@@ -57,6 +58,8 @@ function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
     { titulo: 'RH', itens: [
       { href: '/rh/folgas', rotulo: 'Folgas para aprovar', icone: 'folga' },
       { href: '/rh/vagas', rotulo: 'Vagas abertas', icone: 'top' },
+      { href: '/importacao', rotulo: 'Importar dados', icone: 'imp' },
+      { href: '/regras', rotulo: 'Parametrização', icone: 'custo' },
       { href: '/gestor', rotulo: 'Equipes e escalas', icone: 'equipe' },
     ] },
     { titulo: 'Painel', itens: painel },

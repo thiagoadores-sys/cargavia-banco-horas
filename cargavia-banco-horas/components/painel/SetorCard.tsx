@@ -14,7 +14,16 @@ const ACAO: Record<string, string> = {
   'Compensar folgas': 'Quadro completo e banco alto: dá para programar folgas sem contratar.',
   'Repor vagas': 'Há vagas, mas o banco ainda está controlado. Repor antes que vire banco.',
   'Sob controle': 'Quadro e banco dentro do esperado. Só acompanhar.',
+  'Rever processos': 'Setor administrativo com quadro completo e banco alto: o excesso costuma vir do processo, não da falta de gente. Antes de só compensar, revise o fluxo e redistribua as tarefas.',
 }
+const ROTEIRO = [
+  'Mapear as atividades que mais geram hora extra',
+  'Ver se tarefas críticas estão concentradas em poucas pessoas',
+  'Escalonar picos de fechamento (mês, folha, faturamento)',
+  'Cortar retrabalho e aprovações em excesso',
+  'Automatizar tarefas manuais e repetitivas',
+  'Redistribuir tarefas para quem tem menos banco',
+]
 const JORNADA = 8.8
 const fh = (h: number) => `${Math.round(h).toLocaleString('pt-BR')} h`
 const f1 = (h: number) => h.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
@@ -160,6 +169,71 @@ function Contratar({ s, media, podeDecidir, hoje }: { s: SetorInfo; media: numbe
   )
 }
 
+// Setor administrativo com quadro completo e banco alto: rever processos e redistribuir tarefas
+function RevisarProcessos({ s, media, valorHora, podeDecidir, hoje }: { s: SetorInfo; media: number; valorHora: number; podeDecidir: boolean; hoje: string }) {
+  const [pct, setPct] = useState(30)
+  const [itens, setItens] = useState<string[]>(ROTEIRO.slice(0, 4))
+  const [prazo, setPrazo] = useState(new Date(new Date(hoje + 'T12:00:00').getTime() + 30 * 864e5).toISOString().slice(0, 10))
+  const [res, setRes] = useState<Retorno>(null)
+  const [pend, iniciar] = useTransition()
+  const top5 = s.topo.slice(0, 5)
+  const conc = s.horas ? top5.reduce((a, p) => a + p.horas, 0) / s.horas : 0
+  const excesso = Math.max(0, s.horas - media * s.pessoas)
+  const evitadas = excesso * (pct / 100)
+  const enviar = () => iniciar(async () => {
+    setRes(await enviarDecisoes([{ setor: s.id, colabs: top5.map((p) => p.id) }], {
+      tipo: 'processos', titulo: 'Rever processos e redistribuir tarefas', meta: 10, prazo,
+      descricao: `${ACAO['Rever processos']}\nPontos para revisar:\n${itens.map((i) => `• ${i}`).join('\n')}\nMeta: reduzir em ${pct}% o banco acima da média (≈ ${fh(evitadas)}).`,
+    }))
+  })
+  return (
+    <div className="grid gap-3 rounded-lg border border-[#60A5FA]/40 bg-[#60A5FA]/5 p-3">
+      <p className="text-sm font-semibold text-[#93C5FD]">Rever processos e redistribuir tarefas</p>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="rounded bg-superficie p-2"><p className="text-suave">Concentração</p><p className="text-sm font-bold">{Math.round(conc * 100)}% do banco em {top5.length} pessoas</p></div>
+        <div className="rounded bg-superficie p-2"><p className="text-suave">Acima da média do painel</p><p className="text-sm font-bold">{fh(excesso)}</p></div>
+      </div>
+      {conc >= 0.4 && <p className="text-xs text-alerta">⚠ Poucas pessoas concentram o banco: sinal de tarefa mal distribuída ou dependência de pessoas-chave.</p>}
+      <fieldset>
+        <legend className="mb-1 text-xs font-semibold text-suave">Roteiro de diagnóstico · marque o que entra no plano</legend>
+        <div className="grid gap-1">
+          {ROTEIRO.map((r) => (
+            <label key={r} className="flex items-center gap-2 rounded bg-superficie px-2 py-1.5 text-xs">
+              <input type="checkbox" checked={itens.includes(r)} onChange={() => setItens(itens.includes(r) ? itens.filter((x) => x !== r) : [...itens, r])} className="accent-[var(--cor-laranja)]" />{r}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="rounded bg-superficie p-3">
+        <p className="text-sm font-semibold">E se revisarmos o processo?</p>
+        <label className="mt-2 flex items-center justify-between gap-2 text-xs">Parte do excesso que deixa de se formar
+          <span className="flex items-center gap-2">
+            <button type="button" aria-label="Menos 10%" onClick={() => setPct(Math.max(10, pct - 10))} className="h-8 w-8 rounded border border-borda">−</button>
+            <span className="w-12 text-center text-sm font-bold" aria-live="polite">{pct}%</span>
+            <button type="button" aria-label="Mais 10%" onClick={() => setPct(Math.min(60, pct + 10))} className="h-8 w-8 rounded border border-borda">+</button>
+          </span>
+        </label>
+        <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+          <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Horas evitadas</p><p className="text-sm font-bold">{fh(evitadas)}</p></div>
+          <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Tempo devolvido</p><p className="text-sm font-bold">{f1(evitadas / Math.max(1, s.pessoas))} h por pessoa</p></div>
+          <div className="rounded bg-superficie-2 p-2"><p className="text-suave">Passivo evitado</p><p className="text-sm font-bold">{brl(evitadas * valorHora)}</p></div>
+        </div>
+        <p className="mt-2 text-[11px] text-neutro">Estimativa para conversa: o ganho real depende do diagnóstico feito com a equipe.</p>
+      </div>
+      {podeDecidir && (
+        <div className="grid gap-2">
+          <label className="flex items-center justify-between gap-2 text-xs">Prazo para o plano
+            <input type="date" value={prazo} min={hoje} onChange={(e) => setPrazo(e.target.value)} className="rounded-lg border border-borda bg-fundo px-2 py-1.5" />
+          </label>
+          <button onClick={enviar} disabled={pend || !itens.length} className="min-h-10 w-full rounded-lg bg-[#60A5FA] px-4 text-sm font-bold text-black disabled:opacity-50">{pend ? 'Enviando…' : 'Pedir plano de revisão ao gestor'}</button>
+          {res?.ok && <p role="status" className="text-xs text-bom">✔ {res.ok}</p>}
+          {res?.erro && <p role="alert" className="text-xs text-ruim">⚠ {res.erro}</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoInicial = false, destaque = false }: {
   s: SetorInfo; media: number; valorHora?: number; podeDecidir: boolean; hoje: string; abertoInicial?: boolean; destaque?: boolean
 }) {
@@ -167,7 +241,8 @@ export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoIn
   const [sel, setSel] = useState<number[]>(s.topo.filter((p) => p.horas >= 100).map((p) => p.id))
   const [res, setRes] = useState<Retorno>(null)
   const [pend, iniciar] = useTransition()
-  const compensar = s.quadrante === 'Compensar folgas' || s.quadrante === 'Sob controle'
+  const processos = s.quadrante === 'Rever processos'
+  const compensar = s.quadrante === 'Compensar folgas' || s.quadrante === 'Sob controle' || processos
   const prazo = new Date(new Date(hoje + 'T12:00:00').getTime() + 14 * 864e5).toISOString().slice(0, 10)
   const enviar = () => iniciar(async () => {
     setRes(await enviarDecisoes([{ setor: s.id, colabs: sel }], {
@@ -189,6 +264,8 @@ export function SetorCard({ s, media, valorHora = 0, podeDecidir, hoje, abertoIn
           </div>
           <p className="text-xs text-texto/80">{ACAO[s.quadrante]}</p>
           {!compensar && <Contratar s={s} media={media} podeDecidir={podeDecidir} hoje={hoje} />}
+          {processos && <RevisarProcessos s={s} media={media} valorHora={valorHora} podeDecidir={podeDecidir} hoje={hoje} />}
+          {processos && <p className="border-t border-borda pt-2 text-xs font-semibold text-suave">Enquanto isso, compensar o que já acumulou</p>}
           {compensar && (
             <fieldset>
               <legend className="mb-1 flex w-full items-center justify-between gap-2 text-xs font-semibold text-suave">

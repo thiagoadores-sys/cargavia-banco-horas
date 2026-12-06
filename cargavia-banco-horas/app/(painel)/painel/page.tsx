@@ -1,3 +1,4 @@
+import { CoberturaDados } from '@/components/CoberturaDados'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { contexto, evolucao, resumo } from '@/lib/dados'
@@ -63,6 +64,7 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
 
   return (
     <div className="space-y-6">
+      <CoberturaDados />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Relógio da meta · {unidadeNome} · semana {semAtual.rotulo}</p>

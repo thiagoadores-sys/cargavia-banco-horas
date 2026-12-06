@@ -33,6 +33,7 @@ export const STATUS: Record<string, { rotulo: string; cor: string }> = {
 
 export const TIPOS: Record<string, string> = {
   folgas: 'Programar folgas', suspender_he: 'Suspender horas extras', contratar: 'Contratar', justificar: 'Pedir justificativa',
+  processos: 'Rever processos e redistribuir tarefas',
 }
 
 export const RESULTADO: Record<string, { rotulo: string; cor: string; borda: string }> = {

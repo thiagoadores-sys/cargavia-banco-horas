@@ -75,3 +75,68 @@ export async function atualizarVaga(f: FormData) {
   revalidatePath('/rh/vagas')
   redirect(`/rh/vagas${error ? `?erro=${encodeURIComponent(limpa(error.message))}` : ''}`)
 }
+
+// Dados reais: importação com conferência. gravar=false só valida e devolve o relatório.
+export type Relatorio = {
+  total: number; ok: number; novos?: number; atualizados?: number; colaboradores?: number; gravado: boolean
+  erros: { linha: number | null; matricula: string; texto: string }[]; avisos: { linha: number | null; matricula: string; texto: string }[]
+  n_erros: number; n_avisos: number
+}
+export async function importarDados(tipo: 'cadastro' | 'extrato', linhas: Record<string, string>[], gravar: boolean, arquivo: string): Promise<{ erro?: string; relatorio?: Relatorio }> {
+  const sb = await createClient()
+  const { data, error } = await sb.rpc(tipo === 'cadastro' ? 'f_importar_cadastro' : 'f_importar_extrato', { p_linhas: linhas, p_gravar: gravar, p_arquivo: arquivo })
+  if (error) return { erro: limpa(error.message) }
+  if (gravar) revalidatePath('/', 'layout')
+  return { relatorio: data as Relatorio }
+}
+
+// Regras trabalhistas: convenção e feriados
+export async function salvarConvencao(_: Retorno, f: FormData): Promise<Retorno> {
+  const sb = await createClient()
+  const pct = (k: string) => Number(s(f, k).replace(',', '.')) / 100
+  const { error } = await sb.rpc('f_convencao_salvar', { p: {
+    id: s(f, 'id'), nome: s(f, 'nome'), sindicato: s(f, 'sindicato'),
+    adicional_util: pct('adicional_util'), adicional_domingo: pct('adicional_domingo'), adicional_feriado: pct('adicional_feriado'),
+    prazo_individual_meses: Number(s(f, 'prazo_individual_meses')), prazo_coletivo_meses: Number(s(f, 'prazo_coletivo_meses')),
+    divisor_padrao: Number(s(f, 'divisor_padrao')), regra_descricao: s(f, 'regra_descricao'), regra_confirmada: f.get('regra_confirmada') === 'on',
+    vencimento: s(f, 'vencimento') || 'mes_fechado', modo_he: s(f, 'modo_he') || 'percentual',
+    valor_he_util: s(f, 'valor_he_util'), valor_he_domingo: s(f, 'valor_he_domingo'), valor_he_feriado: s(f, 'valor_he_feriado'),
+  } })
+  if (error) return { erro: limpa(error.message) }
+  revalidatePath('/', 'layout')
+  return { ok: 'Convenção salva. O passivo foi recalculado com as novas regras.' }
+}
+export async function salvarFeriado(f: FormData) {
+  const sb = await createClient()
+  const { error } = await sb.rpc('f_feriado_salvar', { p_data: s(f, 'data'), p_unidade: s(f, 'unidade') ? Number(s(f, 'unidade')) : null, p_nome: s(f, 'nome') })
+  revalidatePath('/regras')
+  redirect(`/regras${error ? `?erro=${encodeURIComponent(limpa(error.message))}` : ''}`)
+}
+export async function excluirFeriado(f: FormData) {
+  const sb = await createClient()
+  await sb.rpc('f_feriado_excluir', { p_id: Number(s(f, 'id')) })
+  revalidatePath('/regras')
+  redirect('/regras')
+}
+
+// Parametrização: onde cada convenção vale (unidade e/ou função)
+export async function salvarVinculo(f: FormData) {
+  const sb = await createClient()
+  const { error } = await sb.rpc('f_vinculo_salvar', { p_convencao: Number(s(f, 'convencao')), p_unidade: s(f, 'unidade') ? Number(s(f, 'unidade')) : null, p_funcao: s(f, 'funcao') || null })
+  revalidatePath('/', 'layout')
+  redirect(`/regras${error ? `?erro=${encodeURIComponent(limpa(error.message))}` : '?ok=vinculo'}`)
+}
+export async function excluirVinculo(f: FormData) {
+  const sb = await createClient()
+  await sb.rpc('f_vinculo_excluir', { p_id: Number(s(f, 'id')) })
+  revalidatePath('/', 'layout')
+  redirect('/regras')
+}
+
+// Parametrização: natureza do setor (administrativo entra em "Rever processos" quando o quadro está completo)
+export async function salvarNatureza(f: FormData) {
+  const sb = await createClient()
+  const { error } = await sb.rpc('f_setor_natureza', { p_nome: s(f, 'nome'), p_natureza: s(f, 'natureza') })
+  revalidatePath('/', 'layout')
+  redirect(`/regras${error ? `?erro=${encodeURIComponent(limpa(error.message))}` : '?ok=natureza'}#natureza`)
+}

@@ -35,7 +35,7 @@ export type Analise = {
 export function analisar(p: {
   semana: string; escopo: string; mes: string
   r: Resumo; evo: Evolucao[]; semanaId: number; unid: Ranking[]; setores: Ranking[]; mat: Matriz[]; top: TopMov[]
-  decisoes: DecisaoTela[]; venc30: number
+  decisoes: DecisaoTela[]; venc30: number; adm?: number[]
 }): Analise {
   const { r } = p
   const ritmo = ritmoMeta(r)
@@ -56,8 +56,11 @@ export function analisar(p: {
   // Contratar × compensar
   const comGente = p.mat.filter((m) => m.colaboradores > 0)
   const media = comGente.reduce((a, m) => a + m.horas, 0) / Math.max(1, comGente.reduce((a, m) => a + m.colaboradores, 0))
-  const quad = (m: Matriz) => (m.horas_por_colab > media ? (m.defasagem_pct > LIMITE_DEFASAGEM ? 'Contratar' : 'Compensar folgas') : m.defasagem_pct > LIMITE_DEFASAGEM ? 'Repor vagas' : 'Sob controle')
-  const quadrantes: Quadrante[] = ['Contratar', 'Compensar folgas', 'Repor vagas', 'Sob controle'].map((nome) => {
+  const adm = new Set(p.adm ?? [])
+  const quad0 = (m: Matriz) => (m.horas_por_colab > media ? (m.defasagem_pct > LIMITE_DEFASAGEM ? 'Contratar' : 'Compensar folgas') : m.defasagem_pct > LIMITE_DEFASAGEM ? 'Repor vagas' : 'Sob controle')
+  const quad = (m: Matriz) => (adm.has(m.setor_id) && quad0(m) === 'Compensar folgas' ? 'Rever processos' : quad0(m))
+  // Ordem fixa: [0] Contratar, [1] Compensar, [2] Repor, [3] Sob controle, [4] Rever processos (administrativos)
+  const quadrantes: Quadrante[] = ['Contratar', 'Compensar folgas', 'Repor vagas', 'Sob controle', 'Rever processos'].map((nome) => {
     const l = comGente.filter((m) => quad(m) === nome).sort((a, b) => b.horas - a.horas)
     return { nome, total: l.length, setores: l.slice(0, 6).map((m) => ({ nome: `${m.setor} · ${m.unidade}`, vagas: m.vagas, defasagem: m.defasagem_pct, hp: m.horas_por_colab, horas: m.horas, ferias: m.ferias, pessoas: m.colaboradores })) }
   })
@@ -82,6 +85,7 @@ export function analisar(p: {
   // Possíveis causas (regras simples, explicadas pela evidência)
   const causas: Analise['causas'] = []
   for (const s of quadrantes[0].setores.slice(0, 3)) causas.push({ alvo: s.nome, causa: 'Falta de pessoal', evidencia: `${s.vagas} vaga(s) aberta(s) (${pc(s.defasagem)} do quadro) e ${s.hp.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h por pessoa: quem fica cobre quem falta` })
+  for (const s of quadrantes[4].setores.slice(0, 2)) causas.push({ alvo: s.nome, causa: 'Processo sobrecarregado / tarefas concentradas', evidencia: `Setor administrativo com quadro completo e ${s.hp.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h por pessoa: o volume ou a distribuição do trabalho gera o excesso` })
   for (const s of quadrantes[1].setores.slice(0, 3)) causas.push({ alvo: s.nome, causa: 'Folgas não programadas / horas extras recorrentes', evidencia: `Quadro completo, mas ${s.hp.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h por pessoa (média ${media.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h): o banco cresce mesmo sem desfalque` })
   const comFerias = [...comGente].sort((a, b) => b.ferias - a.ferias)[0]
   if (comFerias?.ferias > 0) causas.push({ alvo: `${comFerias.setor} · ${comFerias.unidade}`, causa: 'Cobertura de férias', evidencia: `${comFerias.ferias} pessoa(s) de férias na semana: a cobertura gera horas extras` })
@@ -93,6 +97,7 @@ export function analisar(p: {
     r.risco_compulsorio > 0 && { acao: 'Folgas imediatas para quem passa de 180 h', alvo: `${r.risco_compulsorio} pessoas`, impacto: `≈ ${n0(dias180)} dias de folga (3 por pessoa) · reduz o risco trabalhista`, dono: 'Gestores · RH aprova' },
     quadrantes[0].total > 0 && { acao: 'Repor vagas antes de cobrar compensação', alvo: `${quadrantes[0].total} setores no quadrante "Contratar"`, impacto: `${quadrantes[0].setores.reduce((a, s) => a + s.vagas, 0)} vagas nos maiores · o banco para de crescer na origem`, dono: 'RH · recrutamento' },
     quadrantes[1].total > 0 && { acao: 'Programar folgas em escala (sem contratar)', alvo: `${quadrantes[1].total} setores no quadrante "Compensar"`, impacto: `${n0(quadrantes[1].setores.reduce((a, s) => a + Math.max(0, s.horas - media * s.pessoas), 0) / JORNADA)} dias de folga para voltar à média`, dono: 'Gestores' },
+    quadrantes[4].total > 0 && { acao: 'Rever processos e redistribuir tarefas', alvo: `${quadrantes[4].total} setores administrativos`, impacto: 'menos retrabalho e picos de fechamento · tempo devolvido às equipes, além de compensar o que já acumulou', dono: 'Gestores · Presidência' },
     p.venc30 > 0 && { acao: 'Compensar as horas que vencem em 30 dias', alvo: `${n0(p.venc30)} h`, impacto: `evita ≈ ${(p.venc30 * valorHora).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} em pagamento`, dono: 'Gestores · RH' },
     !ritmo.noRitmo && !ritmo.mesFechado && { acao: 'Suspender horas extras não essenciais', alvo: 'Unidades acima do ritmo', impacto: `meta pede −${n0(ritmo.necessario)} h por semana`, dono: 'Diretoria' },
     { acao: 'Acompanhar as decisões abertas e cobrar justificativas', alvo: 'Plano de ação', impacto: 'medição no prazo pela base semanal', dono: 'Diretoria' },
@@ -121,7 +126,7 @@ export function analisar(p: {
     `${r.risco_compulsorio} pessoas acima de 180 h e ${r.risco_critico} entre 100 e 180 h (${pc((r.risco_compulsorio + r.risco_critico) / Math.max(1, r.colaboradores))} do quadro).`,
     gargalos[0] ? `Maior gargalo: ${gargalos[0].titulo.replace(/^Maior alta: /, '')} (${gargalos[0].texto}).` : '',
     `Capacidade efetiva de ${pc(capacidade.efetiva)}: ${n0(r.ferias)} de férias e ${n0(vagas)} vagas abertas.`,
-    `Contratar × compensar: ${quadrantes[0].total} setores precisam de gente, ${quadrantes[1].total} só de folgas.`,
+    `Contratar × compensar: ${quadrantes[0].total} setores precisam de gente, ${quadrantes[1].total} de folgas e ${quadrantes[4].total} administrativos de revisão de processos.`,
     med.length ? `Plano de ação: ${med.filter((d) => d.medicao!.resultado === 'eficaz').length} de ${med.length} decisões medidas foram eficazes.` : '',
     p.venc30 > 0 ? `${n0(p.venc30)} h vencem em 30 dias (≈ ${(p.venc30 * valorHora).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} se pagas).` : '',
   ].filter(Boolean)

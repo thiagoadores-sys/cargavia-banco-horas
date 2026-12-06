@@ -174,7 +174,7 @@ begin
     insert into public.semanas (id, inicio, fim, competencia, rotulo)
     values (v_sem, p_inicio, p_fim, date_trunc('month', p_fim)::date, to_char(p_inicio, 'DD/MM') || ' a ' || to_char(p_fim, 'DD/MM'));
     -- Quadro e metas seguem os da semana anterior até a base nova chegar
-    insert into public.quadro (semana_id, setor_id, limite, ocupado) select v_sem, setor_id, limite, ocupado from public.quadro where semana_id = v_sem - 1;
+    insert into public.quadro (semana_id, funcao, setor_id, limite, ocupado) select v_sem, funcao, setor_id, limite, ocupado from public.quadro where semana_id = v_sem - 1;
     insert into public.metas (competencia, unidade_id, meta_reducao, meta_ibh)
       select date_trunc('month', p_fim)::date, unidade_id, meta_reducao, meta_ibh from public.metas where competencia = (select competencia from public.semanas where id = v_sem - 1)
       on conflict do nothing;
@@ -219,3 +219,13 @@ grant execute on function public.f_auditar(text, text, boolean), public.f_meta_s
   public.f_regra_custo_salvar(date, numeric, numeric, numeric, numeric, text), public.f_custo(smallint, smallint, smallint, int),
   public.f_vencimentos(smallint, smallint, int, int), public.f_importar_banco(date, date, text, jsonb), public.f_matriculas()
 to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 7. Permissões da chave secreta (service_role), usada pelo servidor para
+--    criar usuários e liberar o acesso depois da troca de senha.
+--    Projetos novos do Supabase podem vir sem essas permissões.
+-- ---------------------------------------------------------------------
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;

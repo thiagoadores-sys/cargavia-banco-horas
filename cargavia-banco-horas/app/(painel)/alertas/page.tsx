@@ -1,3 +1,4 @@
+import { CoberturaDados } from '@/components/CoberturaDados'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { contexto, matriz, ranking, resumo } from '@/lib/dados'
@@ -39,6 +40,7 @@ export default async function Alertas({ searchParams }: { searchParams: SP }) {
 
   return (
     <div className="space-y-6">
+      <CoberturaDados />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Ação · alertas</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{a.length ? `${a.length} alertas pedem atenção` : 'Nenhum alerta agora'}</h1>

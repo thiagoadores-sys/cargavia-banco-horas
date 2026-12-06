@@ -46,6 +46,7 @@ export default async function Relatorios({ searchParams }: { searchParams: SP })
   const a = analisar({
     semana: semana.rotulo, escopo: ctx.unidades.find((u) => u.id === f.unidade)?.nome ?? 'Empresa toda', mes: MES[Number(r.competencia.slice(5, 7)) - 1],
     r, evo, semanaId: f.semana, unid, setores, mat, top, decisoes, venc30,
+    adm: ((await ctx.supabase.from('setores').select('id').eq('natureza', 'administrativo')).data ?? []).map((x: { id: number }) => x.id),
   })
 
   return (

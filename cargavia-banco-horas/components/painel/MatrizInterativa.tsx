@@ -2,9 +2,10 @@
 import { useMemo, useState } from 'react'
 import { SetorCard, type SetorInfo } from '@/components/painel/SetorCard'
 
-const QUADS = ['Contratar', 'Compensar folgas', 'Repor vagas', 'Sob controle'] as const
+const QUADS = ['Contratar', 'Compensar folgas', 'Rever processos', 'Repor vagas', 'Sob controle'] as const
 type Quad = (typeof QUADS)[number]
-const acao = (q: string) => q === 'Contratar' || q === 'Compensar folgas'
+const acao = (q: string) => q === 'Contratar' || q === 'Compensar folgas' || q === 'Rever processos'
+const cor = (q: string) => (q === 'Rever processos' ? '#60A5FA' : acao(q) ? 'var(--cor-laranja)' : 'var(--cor-neutro)')
 const f1 = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 
 // Matriz contratar × compensar clicável: ponto abre o setor; quadrante filtra a lista
@@ -34,6 +35,7 @@ export function MatrizInterativa({ setores, media, limite, valorHora, podeDecidi
   // Rótulos de quadrante clicáveis dentro do gráfico
   const qBox: Record<Quad, { x: number; y: number; anchor: 'start' | 'end' }> = {
     'Compensar folgas': { x: M.l + 6, y: M.t + 16, anchor: 'start' }, Contratar: { x: L - M.r - 6, y: M.t + 16, anchor: 'end' },
+    'Rever processos': { x: M.l + 6, y: M.t + 32, anchor: 'start' },
     'Sob controle': { x: M.l + 6, y: M.t + h - 8, anchor: 'start' }, 'Repor vagas': { x: L - M.r - 6, y: M.t + h - 8, anchor: 'end' },
   }
 
@@ -52,7 +54,7 @@ export function MatrizInterativa({ setores, media, limite, valorHora, podeDecidi
         <figure className="relative rounded-2xl border border-borda bg-superficie p-4">
           <svg viewBox={`0 0 ${L} ${A}`} className="h-auto w-full" role="img" aria-label="Matriz de setores: defasagem de quadro por banco de horas por pessoa. Clique num ponto para ver o setor.">
             <rect x={x(limite)} y={M.t} width={L - M.r - x(limite)} height={y(media) - M.t} fill="var(--cor-laranja)" opacity={quad === 'Contratar' ? 0.14 : 0.06} />
-            <rect x={M.l} y={M.t} width={x(limite) - M.l} height={y(media) - M.t} fill="var(--cor-laranja)" opacity={quad === 'Compensar folgas' ? 0.12 : 0.035} />
+            <rect x={M.l} y={M.t} width={x(limite) - M.l} height={y(media) - M.t} fill="var(--cor-laranja)" opacity={quad === 'Compensar folgas' || quad === 'Rever processos' ? 0.12 : 0.035} />
             <rect x={x(limite)} y={y(media)} width={L - M.r - x(limite)} height={M.t + h - y(media)} fill="#FFFFFF" opacity={quad === 'Repor vagas' ? 0.05 : 0} />
             <rect x={M.l} y={y(media)} width={x(limite) - M.l} height={M.t + h - y(media)} fill="#FFFFFF" opacity={quad === 'Sob controle' ? 0.05 : 0} />
             <line x1={x(limite)} x2={x(limite)} y1={M.t} y2={M.t + h} stroke="var(--cor-neutro)" strokeDasharray="4 4" />
@@ -61,10 +63,10 @@ export function MatrizInterativa({ setores, media, limite, valorHora, podeDecidi
             <line x1={M.l} x2={M.l} y1={M.t} y2={M.t + h} stroke="var(--cor-borda)" />
             {QUADS.map((q) => (
               <text key={q} x={qBox[q].x} y={qBox[q].y} textAnchor={qBox[q].anchor} fontSize={acao(q) ? 12 : 11} fontWeight={q === quad ? 800 : acao(q) ? 700 : 500}
-                fill={q === quad ? '#FFFFFF' : acao(q) ? 'var(--cor-laranja)' : 'var(--cor-texto-suave)'} style={{ cursor: 'pointer', textDecoration: q === quad ? 'underline' : 'none' }}
+                fill={q === quad ? '#FFFFFF' : q === 'Rever processos' ? '#93C5FD' : acao(q) ? 'var(--cor-laranja)' : 'var(--cor-texto-suave)'} style={{ cursor: 'pointer', textDecoration: q === quad ? 'underline' : 'none' }}
                 onClick={() => escolherQuad(q)} role="button" tabIndex={0} aria-label={`Filtrar: ${q}`}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolherQuad(q) } }}>
-                {q.toUpperCase()}
+                {q === 'Rever processos' ? 'REVER PROCESSOS (ADM.)' : q.toUpperCase()}
               </text>
             ))}
             {[0, 0.5, 1].map((f) => <text key={'x' + f} x={x(maxX * f)} y={A - 22} textAnchor="middle" fontSize="11" fill="var(--cor-texto-suave)">{Math.round(maxX * f * 100)}%</text>)}
@@ -77,7 +79,7 @@ export function MatrizInterativa({ setores, media, limite, valorHora, podeDecidi
               const on = p.id === sel
               return (
                 <circle key={p.id} cx={x(p.defasagem)} cy={y(p.hp)} r={raio(p) + (on ? 3 : 0)}
-                  fill={acao(p.quadrante) ? 'var(--cor-laranja)' : 'var(--cor-neutro)'} fillOpacity={noFoco ? 0.95 : 0.18}
+                  fill={cor(p.quadrante)} fillOpacity={noFoco ? 0.95 : 0.18}
                   stroke={on ? '#FFFFFF' : 'var(--cor-superficie)'} strokeWidth={on ? 3 : 2} style={{ cursor: 'pointer' }}
                   tabIndex={0} role="button" aria-label={`${p.nome}: ${p.quadrante}, defasagem ${f1(p.defasagem * 100)}%, ${f1(p.hp)} h por pessoa`} aria-pressed={on}
                   onClick={() => escolherPonto(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); escolherPonto(p) } }}
@@ -92,7 +94,7 @@ export function MatrizInterativa({ setores, media, limite, valorHora, podeDecidi
             <div role="tooltip" className="pointer-events-none absolute z-10 w-64 rounded-xl border border-borda bg-fundo/95 p-3 text-xs shadow-xl"
               style={{ left: `${Math.min(70, (x(dica.defasagem) / L) * 100)}%`, top: `${Math.max(2, (y(dica.hp) / A) * 100 - 30)}%` }}>
               <p className="font-bold text-texto">{dica.nome}</p>
-              <p className="text-laranja">{dica.quadrante}</p>
+              <p className={dica.quadrante === 'Rever processos' ? 'text-[#93C5FD]' : 'text-laranja'}>{dica.quadrante}</p>
               <p className="mt-1 text-suave">Defasagem {f1(dica.defasagem * 100)}% · {dica.vagas} vaga(s)</p>
               <p className="text-suave">{f1(dica.hp)} h por pessoa · {Math.round(dica.horas).toLocaleString('pt-BR')} h no total</p>
               <p className="mt-1 text-neutro">Clique para abrir o setor</p>

@@ -119,8 +119,9 @@ async function gerarPptx(a: Analise) {
 
   // 9. Contratar × compensar
   const q = a.quadrantes
-  s = base(`Contratar × compensar: ${q[0].total} setores precisam de gente, ${q[1].total} só de folgas`, 'Falta de pessoal (vagas ÷ limite) × banco por pessoa')
-  q.forEach((x, i) => card(s, 0.5 + i * 3.1, 1.55, 2.95, 1.25, x.nome, `${x.total} setores`, undefined, i < 2, i === 0 ? C.lar : undefined))
+  s = base(`Contratar × compensar: ${q[0].total} precisam de gente, ${q[1].total} de folgas, ${q[4]?.total ?? 0} de rever processos`, 'Falta de pessoal (vagas ÷ limite) × banco por pessoa · administrativos com quadro completo: rever processos')
+  const lq = q.length, wq = (12.3 - (lq - 1) * 0.15) / lq
+  q.forEach((x, i) => card(s, 0.5 + i * (wq + 0.15), 1.55, wq, 1.25, x.nome, `${x.total} setores`, undefined, i < 2 || i === 4, i === 0 ? C.lar : i === 4 ? '60A5FA' : undefined))
   s.addText('Contratar (falta gente e banco alto)', { x: 0.5, y: 3.0, w: 6, h: 0.35, fontSize: 13, bold: true, color: C.lar, fontFace: F, isTextBox: true })
   tabela(s, ['Setor', 'Vagas', 'h/pessoa', 'Banco'], q[0].setores.map((x) => [x.nome, `${x.vagas} (${pc(x.defasagem)})`, n1(x.hp), `${n0(x.horas)} h`]), 0.5, 3.4, 6.0, [3.0, 1.1, 0.9, 1.0], 10)
   s.addText('Compensar folgas (quadro completo, banco alto)', { x: 6.8, y: 3.0, w: 6, h: 0.35, fontSize: 13, bold: true, color: 'FFB066', fontFace: F, isTextBox: true })

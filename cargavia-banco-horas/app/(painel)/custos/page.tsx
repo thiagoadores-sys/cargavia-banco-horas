@@ -1,3 +1,4 @@
+import { CoberturaDados } from '@/components/CoberturaDados'
 import type { Metadata } from 'next'
 import { salvarRegra } from '@/app/actions/extra'
 import { Aviso, Cabecalho } from '@/components/fluxo/ui'
@@ -32,6 +33,7 @@ export default async function Custos({ searchParams }: { searchParams: Promise<R
     <>
       <Cabecalho kicker="Gestão · regras de custo" titulo={`Passivo real: ${brl(c.completo)} (+${pc(Number(c.so_adicional) ? Number(c.completo) / Number(c.so_adicional) - 1 : 0)} sobre a conta manual)`}
         sub="O custo deixou de ser calculado à mão: cada hora do banco é valorizada pela regra vigente, com reflexos. ⚠ Percentuais de exemplo: valide com a folha e o jurídico." />
+      <CoberturaDados />
       <div className="mb-4"><Aviso erro={sp.erro} ok={sp.ok ? 'Nova versão da regra salva. Ela vale a partir da data de vigência.' : undefined} /></div>
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Kpi titulo="Só adicional (conta manual)" valor={brl(c.so_adicional)} />

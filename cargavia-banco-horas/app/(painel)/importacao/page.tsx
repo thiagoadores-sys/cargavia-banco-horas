@@ -2,15 +2,17 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Cabecalho } from '@/components/fluxo/ui'
 import { Importador } from '@/components/Importador'
+import { ImportadorDados } from '@/components/ImportadorDados'
 import { dataHora } from '@/lib/fluxo'
 import { perfilAtual } from '@/lib/perfil'
 import { card } from '@/lib/ui'
 
 export const metadata: Metadata = { title: 'Importar dados' }
 const BASES = [
-  ['Banco de horas', 'Semanal · saldo de cada pessoa', true], ['Férias e afastamentos', 'Semanal · só o tipo, nunca o motivo médico', false],
+  ['Cadastro de colaboradores 🔒', 'Salário, escala, acordo e convenção · só RH e Presidência', true], ['Extrato do banco de horas', 'Créditos e débitos com data · vencimento real', true],
+  ['Banco de horas', 'Saldo de cada pessoa no período', true], ['Férias e afastamentos', 'Também pela situação no cadastro', false],
   ['Vagas em aberto', 'Semanal · relatório do recrutamento', false], ['Quadro: limite × real', 'Semanal', false],
-  ['Horas extras (folha e rescisão)', 'Mensal', false], ['Turnover', 'Mensal', false], ['Base salarial 🔒', 'Mensal · só o RH', false],
+  ['Horas extras (folha e rescisão)', 'Mensal', false], ['Turnover', 'Mensal', false],
 ] as const
 
 export default async function Importacao() {
@@ -35,7 +37,11 @@ export default async function Importacao() {
           </div>
         ))}
       </div>
-      <section className={`${card} mb-6 p-5`}><Importador base={(base ?? []).map((b: { matricula: string; nome: string; horas: number | null }) => ({ ...b, horas: b.horas === null ? null : Number(b.horas) }))} inicio={ini} fim={fim} /></section>
+      <section className={`${card} mb-6 p-5`}>
+        <h2 className="mb-3 font-semibold">Dados reais: cadastro e extrato</h2>
+        <ImportadorDados />
+      </section>
+      <section className={`${card} mb-6 p-5`}><h2 className="mb-3 font-semibold">Saldo do banco de horas do período</h2><Importador base={(base ?? []).map((b: { matricula: string; nome: string; horas: number | null }) => ({ ...b, horas: b.horas === null ? null : Number(b.horas) }))} inicio={ini} fim={fim} /></section>
       <section className={`${card} p-5`}>
         <h2 className="mb-3 font-semibold">Histórico de importações</h2>
         <ul className="grid gap-2 text-sm">

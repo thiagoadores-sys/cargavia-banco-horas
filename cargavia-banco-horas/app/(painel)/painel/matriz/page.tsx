@@ -12,7 +12,7 @@ import { vagasPorFuncao } from '@/lib/vagas'
 
 export const metadata: Metadata = { title: 'Contratar × compensar' }
 type SP = Promise<Record<string, string | string[] | undefined>>
-const QUADS = ['Contratar', 'Compensar folgas', 'Repor vagas', 'Sob controle'] as const
+const QUADS = ['Contratar', 'Compensar folgas', 'Rever processos', 'Repor vagas', 'Sob controle'] as const
 
 export default async function Matriz({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams
@@ -24,21 +24,24 @@ export default async function Matriz({ searchParams }: { searchParams: SP }) {
   const media = mat.reduce((a, m) => a + m.horas, 0) / Math.max(1, mat.reduce((a, m) => a + m.colaboradores, 0))
   const quad = (d: number, hp: number) => (hp > media ? (d > LIMITE_DEFASAGEM ? 'Contratar' : 'Compensar folgas') : d > LIMITE_DEFASAGEM ? 'Repor vagas' : 'Sob controle')
 
-  // Maiores bancos de cada setor (para abrir o card de qualquer ponto do gráfico)
+  // Maiores bancos de cada setor (10 por setor, sem o limite de linhas da API) e natureza do setor
   const ids = mat.map((m) => m.setor_id)
-  const { data: pessoas } = ids.length
-    ? await ctx.supabase.from('banco_horas').select('setor_id, horas, colaboradores(id, nome, funcao)')
-        .eq('semana_id', ctx.filtros.semana).in('setor_id', ids).gt('horas', 0).order('horas', { ascending: false }).limit(2500)
-    : { data: [] }
+  const [{ data: pessoas }, { data: nat }] = ids.length
+    ? await Promise.all([
+        ctx.supabase.rpc('f_topo_setores', { p_semana: ctx.filtros.semana, p_setores: ids }),
+        ctx.supabase.from('setores').select('id, natureza').in('id', ids),
+      ])
+    : [{ data: [] }, { data: [] }]
+  const adm = new Set(((nat ?? []) as { id: number; natureza: string }[]).filter((n) => n.natureza === 'administrativo').map((n) => n.id))
   const topo = new Map<number, SetorInfo['topo']>()
-  for (const p of (pessoas ?? []) as unknown as { setor_id: number; horas: number; colaboradores: { id: number; nome: string; funcao: string } }[]) {
+  for (const p of (pessoas ?? []) as { setor_id: number; colaborador_id: number; nome: string; funcao: string; horas: number }[]) {
     const l = topo.get(p.setor_id) ?? []
-    if (l.length < 10) l.push({ id: p.colaboradores.id, nome: p.colaboradores.nome, funcao: p.colaboradores.funcao, horas: Number(p.horas) })
+    l.push({ id: p.colaborador_id, nome: p.nome, funcao: p.funcao, horas: Number(p.horas) })
     topo.set(p.setor_id, l)
   }
   const funcoes = await vagasPorFuncao(ctx.supabase, mat, ctx.filtros.semana)
   const setores: SetorInfo[] = mat.map((m) => ({
-    id: m.setor_id, nome: `${m.setor} · ${m.unidade}`, quadrante: quad(m.defasagem_pct, m.horas_por_colab), defasagem: m.defasagem_pct,
+    id: m.setor_id, nome: `${m.setor} · ${m.unidade}`, quadrante: adm.has(m.setor_id) && quad(m.defasagem_pct, m.horas_por_colab) === 'Compensar folgas' ? 'Rever processos' : quad(m.defasagem_pct, m.horas_por_colab), defasagem: m.defasagem_pct,
     vagas: m.vagas, limite: m.limite, ocupado: m.ocupado, pessoas: m.colaboradores, horas: m.horas, hp: m.horas_por_colab, ferias: m.ferias,
     topo: topo.get(m.setor_id) ?? [], funcoes: funcoes.get(m.setor_id) ?? [],
   }))
@@ -51,7 +54,7 @@ export default async function Matriz({ searchParams }: { searchParams: SP }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Diagnóstico · por setor</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">{cont('Contratar')} setores precisam de gente, {cont('Compensar folgas')} só de folgas</h1>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">{cont('Contratar')} setores precisam de gente, {cont('Compensar folgas')} de folgas e {cont('Rever processos')} de revisão de processos</h1>
           <p className="mt-1 text-sm text-suave">Falta de pessoal (vagas ÷ limite) × banco por pessoa. Clique num setor para simular e comunicar o gestor.</p>
         </div>
         {barra}

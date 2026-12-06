@@ -215,7 +215,8 @@ language sql stable as $$
   from public.setores st
   join public.unidades u on u.id = st.unidade_id
   join public.diretorias d on d.id = st.diretoria_id
-  left join public.quadro q on q.setor_id = st.id and q.semana_id = p_semana
+  left join (select setor_id, sum(limite)::int as limite, sum(ocupado)::int as ocupado
+             from public.quadro where semana_id = p_semana group by setor_id) q on q.setor_id = st.id
   left join b on b.setor_id = st.id
   left join f on f.setor_id = st.id
   where st.id in (select id from s);
