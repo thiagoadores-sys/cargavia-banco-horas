@@ -8,6 +8,7 @@ import { FilterBar } from '@/components/painel/FilterBar'
 import { Dial } from '@/components/relogio/Dial'
 import { Heatmap } from '@/components/relogio/Heatmap'
 import { Simulador } from '@/components/relogio/Simulador'
+import { SimuladorCompensacao } from '@/components/relogio/SimuladorCompensacao'
 import { Vazio } from '@/components/painel/ui'
 import { card } from '@/lib/ui'
 
@@ -29,7 +30,10 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
     ...ctx.unidades.map((u) => evolucao(ctx.supabase, { ...f, unidade: u.id, setor: null })),
   ])
   if (!r) return <>{barra}<Vazio texto="Sem dados para esta seleção." /></>
-  const total = await evolucao(ctx.supabase, { ...f, unidade: null, setor: null })
+  const [total, { data: dist }] = await Promise.all([
+    evolucao(ctx.supabase, { ...f, unidade: null, setor: null }),
+    ctx.supabase.rpc('f_distribuicao_banco', { p_semana: f.semana, p_unidade: f.unidade, p_diretoria: f.diretoria, p_setor: f.setor }),
+  ])
 
   const extra = r as unknown as { semana_inicio_mes: number; semana_fim_mes: number }
   const H = new Map(evo.map((e) => [e.semana_id, e.horas]))
@@ -120,6 +124,13 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
 
       <Simulador horas={r.horas} alvo={ritmo.alvo} top100={r.top100_horas} crescimento={crescimento}
         semanasRestantes={r.semanas_restantes} valorHora={r.horas ? r.valor / r.horas : 0} mes={nomeMes} />
+
+      <section aria-labelledby="t-sim-comp" className={`${card} p-6`}>
+        <h2 id="t-sim-comp" className="text-lg font-bold">Simulador de compensação</h2>
+        <p className="mb-4 text-sm text-suave">E se todos com saldo até um limite de horas folgassem até zerar o banco? Veja o impacto na meta, no passivo e na equipe, cenário a cenário.</p>
+        <SimuladorCompensacao dados={(dist ?? { setores: [], pessoas: [], total_pessoas: 0 }) as { setores: string[]; pessoas: [number, number, number][]; total_pessoas: number }}
+          horas={r.horas} alvo={ritmo.alvo} mes={nomeMes} />
+      </section>
 
       <section aria-labelledby="t-cap" className={`${card} p-6`}>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Capacidade da semana · {unidadeNome}</p>
