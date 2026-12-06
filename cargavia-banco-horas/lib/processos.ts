@@ -82,9 +82,9 @@ export const GUIAS = {
   ishikawa: ['Leia com a equipe a pergunta de cada opção. Se a resposta for "sim, acontece aqui", marque a causa.',
     'Dê a nota GUT de cada causa marcada: gravidade (quanto gera de horas), urgência e tendência, de 1 a 5.',
     'Não achou na lista? Use "outra causa" com as palavras da equipe.', 'Por fim, marque com ★ as 1 ou 2 causas que mais geram horas.'],
-  porques: ['Comece pela causa principal (★).', 'A cada resposta, pergunte de novo: "por que isso acontece?".',
+  porques: ['Começa pela causa de maior nota no diagnóstico (ou pela que você marcou com ★).', 'A cada resposta, pergunte de novo: "por que isso acontece?".',
     'Pare quando a resposta for algo que a equipe ou a empresa consegue mudar.', 'Teste: se resolvermos isso, o problema volta?'],
-  acoes: ['Qual ação concreta elimina a causa raiz, e não só o sintoma?', 'Quem tem autonomia para executar?',
+  acoes: ['Use "+ ao plano" no diagnóstico para trazer as ações sugeridas e complete quem, quando e como.', 'Qual ação concreta elimina a causa raiz, e não só o sintoma?', 'Quem tem autonomia para executar?',
     'Até quando é realista concluir?', 'Precisa de investimento ou de outra área?', 'Quantas horas por mês essa ação deve evitar?'],
   redistribuicao: ['Escolha de quem sai a tarefa (comece pelos maiores bancos) e para quem vai (os menores bancos aparecem primeiro).', 'Quem tem menos banco e pode assumir parte das tarefas?', 'Que tarefas podem mudar de mãos sem perder qualidade?',
     'Precisa treinar? Por quanto tempo alguém acompanha?', 'Como garantir que a tarefa não volte para a mesma pessoa?'],
@@ -101,6 +101,9 @@ export type ItemDiagnostico = { id: string; verificado: boolean; problema: boole
 export type AcaoPlano = {
   o_que: string; tipo: string; responsavel: string; prazo: string; horas_mes: number; status: keyof typeof STATUS_ACAO
   por_que?: string; onde?: string; como?: string; custo?: number
+  // Redistribuição: de quem sai e quem assume (mesmo cargo)
+  de?: { id: number; nome: string; funcao: string; horas: number } | null
+  para?: { id: number; nome: string; funcao: string; horas: number } | null
 }
 export type Redistribuicao = { de: number | null; de_nome: string; de_horas: number; para: number | null; para_nome: string; para_horas: number; tarefa: string; inicio: string; treino: boolean }
 // Matriz GUT: gravidade (impacto nas horas), urgência e tendência, de 1 a 5 cada → nota de 1 a 125

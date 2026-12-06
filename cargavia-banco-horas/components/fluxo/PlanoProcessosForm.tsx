@@ -1,11 +1,11 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
-import { APOIOS, CATEGORIAS_6M, GUIAS, GUT, ROTEIRO, diagnosticar, faixaGut, notaGut, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos, type Redistribuicao } from '@/lib/processos'
+import { APOIOS, CATEGORIAS_6M, GUIAS, GUT, ROTEIRO, diagnosticar, faixaGut, notaGut, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos } from '@/lib/processos'
 import { campo } from '@/lib/ui'
 
 const b = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
-const acaoVazia = (prazo: string): AcaoPlano => ({ o_que: '', tipo: TIPOS_ACAO[0], responsavel: '', prazo, horas_mes: 0, status: 'a_fazer', por_que: '', onde: '', como: '', custo: 0 })
+const acaoVazia = (prazo: string): AcaoPlano => ({ o_que: '', tipo: TIPOS_ACAO[0], responsavel: '', prazo, horas_mes: 0, status: 'a_fazer', por_que: '', onde: '', como: '', custo: 0, de: null, para: null })
 // Quadro de perguntas que guiam o gestor em cada etapa
 function Guia({ itens }: { itens: readonly string[] }) {
   return (
@@ -54,68 +54,26 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
   const dx = diagnosticar(ish)
   const causas = dx.ranking.map((r) => ({ ...r })).sort((a, b) => Number(b.principal) - Number(a.principal) || b.nota - a.nota)
   const altos = causas.filter((c) => c.nota >= 27).length
+  const prioritaria = dx.ranking.find((r) => r.principal) ?? dx.ranking[0]
   const principais = causas.filter((c) => c.principal)
   const verificados = p.diagnostico.filter((d) => d.verificado).length
   const prog = progresso(p)
   const passo = 'grid gap-3 rounded-2xl border border-borda bg-superficie p-4'
   const tit = 'text-sm font-bold'
   const pr = p.problema ?? { descricao: '', onde: '', quando: '', impacto: '' }
-  const reds = p.redistribuicoes ?? []
-  const rd = (i: number, v: Partial<Redistribuicao>) => set({ redistribuicoes: reds.map((r, j) => (j === i ? { ...r, ...v } : r)) })
-  const novaRed = (): Redistribuicao => ({ de: null, de_nome: '', de_horas: 0, para: null, para_nome: '', para_horas: 0, tarefa: '', inicio: hoje, treino: false })
-  const membro = (v: string) => equipe.find((m) => m.id === Number(v))
   const rot = (m: Membro) => `${m.nome} · ${m.funcao} · ${Math.round(m.horas)} h`
-  const nCheck = [pr.descricao.trim() && pr.impacto.trim(), verificados === 6, causas.length >= 3 && principais.length > 0, (p.causa_raiz ?? '').trim(),
-    p.acoes.every((a) => a.o_que.trim() && a.responsavel.trim() && a.prazo), p.meta_pct > 0 && p.reavaliacao].filter(Boolean).length
+  const acaoOk = (a: AcaoPlano) => a.o_que.trim() && a.responsavel.trim() && a.prazo && (a.tipo !== 'Redistribuir tarefa' || (a.de && a.para))
+  const nCheck = [causas.length >= 3, (p.causa_raiz ?? '').trim(), p.acoes.length > 0 && p.acoes.every(acaoOk), p.meta_pct > 0 && p.reavaliacao].filter(Boolean).length
 
   return (
     <form action={acao} className="grid gap-4">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="plano" value={JSON.stringify(p)} />
-      {!enviado && <p className="text-xs text-suave">Pronto para enviar: <strong className={nCheck === 6 ? 'text-bom' : 'text-texto'}>{nCheck} de 6 etapas obrigatórias</strong> (problema, checklist, espinha de peixe, causa raiz, ações e meta).</p>}
-
-      <section className={passo}>
-        <h2 className={tit}>1. Definição do problema</h2>
-        <Guia itens={GUIAS.problema} />
-        <label className="grid gap-1 text-xs text-suave">O que está acontecendo<textarea value={pr.descricao} onChange={(e) => set({ problema: { ...pr, descricao: e.target.value } })} rows={2} className={campo} /></label>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="grid gap-1 text-xs text-suave">Onde (atividade, equipe, turno)<input placeholder="Em qual atividade as horas aparecem?" value={pr.onde} onChange={(e) => set({ problema: { ...pr, onde: e.target.value } })} className={campo} /></label>
-          <label className="grid gap-1 text-xs text-suave">Quando (dias, período do mês)<input placeholder="Em que dias ou semanas se concentram?" value={pr.quando} onChange={(e) => set({ problema: { ...pr, quando: e.target.value } })} className={campo} /></label>
-          <label className="grid gap-1 text-xs text-suave">Impacto (horas, pessoas, prazos)<input value={pr.impacto} onChange={(e) => set({ problema: { ...pr, impacto: e.target.value } })} placeholder="Ex.: 320 h de banco em 5 pessoas" className={campo} /></label>
-        </div>
-      </section>
+      {!enviado && <p className="text-xs text-suave">Pronto para enviar: <strong className={nCheck === 4 ? 'text-bom' : 'text-texto'}>{nCheck} de 4 etapas</strong> (espinha de peixe com 3 causas ou mais, causa raiz, ações e meta).</p>}
 
       <section className={passo}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={tit}>2. Checklist de diagnóstico</h2>
-          <span className={`text-xs font-semibold ${verificados === 6 ? 'text-bom' : 'text-suave'}`}>{verificados} de 6 verificados</span>
-        </div>
-        <Guia itens={GUIAS.checklist} />
-        <ol className="grid gap-3">
-          {ROTEIRO.map((r, i) => {
-            const d = p.diagnostico[i]
-            return (
-              <li key={r.id} className={`grid gap-2 rounded-xl border p-3 ${d.verificado ? 'border-bom/40' : 'border-borda'} bg-superficie-2`}>
-                <label className="flex items-start gap-2 text-sm font-semibold">
-                  <input type="checkbox" checked={d.verificado} onChange={(e) => diag(i, { verificado: e.target.checked })} className="mt-1 accent-[var(--cor-laranja)]" />
-                  <span>{r.titulo}{pedidos.includes(r.id) && <span className="ml-2 rounded bg-laranja/15 px-1.5 text-[11px] text-laranja">pedido pela Presidência</span>}</span>
-                </label>
-                <p className="pl-6 text-xs text-suave">{r.guia}</p>
-                <div className="flex flex-wrap gap-4 pl-6 text-xs" role="radiogroup" aria-label={`Resultado: ${r.titulo}`}>
-                  <label className="flex items-center gap-1.5"><input type="radio" checked={d.verificado && !d.problema} onChange={() => diag(i, { verificado: true, problema: false })} className="accent-[var(--cor-laranja)]" />Sem problema</label>
-                  <label className="flex items-center gap-1.5"><input type="radio" checked={d.problema} onChange={() => diag(i, { verificado: true, problema: true })} className="accent-[var(--cor-laranja)]" />Encontrei problema</label>
-                </div>
-                <textarea value={d.obs} onChange={(e) => diag(i, { obs: e.target.value })} rows={2} aria-label={`O que você viu: ${r.titulo}`}
-                  placeholder={d.problema ? 'Descreva o problema: onde, quando, quantas horas por semana…' : 'Observação (opcional)'} className={`${campo} ml-6`} />
-              </li>
-            )
-          })}
-        </ol>
-      </section>
-
-      <section className={passo}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={tit}>3. Espinha de peixe (Ishikawa · 6M)</h2>
+          <h2 className={tit}>1. Espinha de peixe (Ishikawa · 6M)</h2>
           <span className="text-xs text-suave">{causas.length} causas · {altos} com prioridade alta ou crítica · {principais.length} principais</span>
         </div>
         <Guia itens={GUIAS.ishikawa} />
@@ -210,13 +168,13 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
       </section>
 
       <section className={passo}>
-        <h2 className={tit}>4. Cinco porquês e causa raiz</h2>
+        <h2 className={tit}>2. Cinco porquês e causa raiz</h2>
         <Guia itens={GUIAS.porques} />
-        {principais.length > 0 ? <p className="text-xs">Causa principal: <strong>{principais.map((c) => c.texto).join('; ')}</strong></p>
-          : <p className="text-xs text-alerta">Marque uma causa principal (★) na espinha de peixe para começar.</p>}
+        {prioritaria ? <p className="text-xs">Partindo da causa prioritária: <strong>{prioritaria.texto}</strong> <span className="text-suave">({prioritaria.cat} · nota {prioritaria.nota})</span></p>
+          : <p className="text-xs text-alerta">Marque as causas na espinha de peixe para começar.</p>}
         <ol className="grid gap-2">
           {(p.porques ?? []).map((q, i) => {
-            const anterior = i === 0 ? (principais[0]?.texto ?? 'o problema') : (p.porques ?? [])[i - 1]
+            const anterior = i === 0 ? (prioritaria?.texto ?? 'o problema') : (p.porques ?? [])[i - 1]
             return (
               <li key={i}><label className="grid gap-1 text-xs text-suave">{i + 1}º · Por que {i === 0 ? `“${anterior.toLowerCase()}” acontece` : anterior.trim() ? `“${anterior.trim().replace(/[.?!]$/, '').toLowerCase()}”` : 'isso acontece'}?
                 <input value={q} disabled={i > 0 && !(p.porques ?? [])[i - 1]?.trim()} onChange={(e) => set({ porques: (p.porques ?? []).map((x, j) => (j === i ? e.target.value : x)) })} placeholder={i === 0 ? 'Porque…' : 'Porque… (deixe em branco se já chegou na causa raiz)'} className={campo} /></label></li>
@@ -228,7 +186,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
 
       <section className={passo}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className={tit}>5. Plano de ação (5W2H)</h2>
+          <h2 className={tit}>3. Plano de ação (5W2H)</h2>
           {enviado && <span className="text-xs font-semibold text-suave">{prog.feitas} de {prog.total} feitas</span>}
         </div>
         <Guia itens={GUIAS.acoes} />
@@ -247,6 +205,29 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
                   {causas.map((c) => <option key={c.cat + c.texto} value={`${c.cat}: ${c.texto}`}>{c.principal ? '★ ' : ''}{c.cat}: {c.texto} (nota {c.nota})</option>)}
                 </select>
               </label>
+              {a.tipo === 'Redistribuir tarefa' && (() => {
+                const deM = a.de ? equipe.find((m) => m.id === a.de!.id) : undefined
+                const mesmos = deM ? equipe.filter((m) => m.id !== deM.id && m.funcao.trim().toLowerCase() === deM.funcao.trim().toLowerCase()).sort((x, y) => x.horas - y.horas) : []
+                const pick = (m?: Membro) => (m ? { id: m.id, nome: m.nome, funcao: m.funcao, horas: m.horas } : null)
+                return (
+                  <div className="grid gap-2 rounded-lg border border-laranja/40 bg-laranja/5 p-2 sm:col-span-6 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs text-suave">De quem sai a tarefa * (maiores bancos primeiro)
+                      <select value={a.de?.id ?? ''} onChange={(e) => ac(i, { de: pick(equipe.find((m) => m.id === Number(e.target.value))), para: null })} className={campo}>
+                        <option value="">Escolha a pessoa</option>
+                        {equipe.map((m) => <option key={m.id} value={m.id}>{rot(m)}</option>)}
+                      </select>
+                    </label>
+                    <label className="grid gap-1 text-xs text-suave">Quem assume * (mesmo cargo, menores bancos primeiro)
+                      <select value={a.para?.id ?? ''} disabled={!deM || mesmos.length === 0} onChange={(e) => ac(i, { para: pick(mesmos.find((m) => m.id === Number(e.target.value))) })} className={campo}>
+                        <option value="">{!deM ? 'Escolha primeiro de quem sai' : mesmos.length ? `Escolha entre ${mesmos.length} colega(s) de ${deM.funcao}` : 'Ninguém mais com esse cargo no setor'}</option>
+                        {mesmos.map((m) => <option key={m.id} value={m.id}>{rot(m)}</option>)}
+                      </select>
+                    </label>
+                    {a.de && a.para && <p className="text-xs sm:col-span-2"><strong>{a.de.nome}</strong> <span className="text-ruim">{Math.round(a.de.horas)} h</span> → <strong>{a.para.nome}</strong> <span className="text-bom">{Math.round(a.para.horas)} h</span> · {a.de.funcao}</p>}
+                    {deM && mesmos.length === 0 && <p className="text-xs text-alerta sm:col-span-2">Não há outra pessoa com o cargo {deM.funcao} no setor: considere treinar alguém de outro cargo (tipo "Treinar backup").</p>}
+                  </div>
+                )
+              })()}
               <label className="grid gap-1 text-xs text-suave sm:col-span-3">Onde<input value={a.onde ?? ''} onChange={(e) => ac(i, { onde: e.target.value })} placeholder="Em qual atividade ou etapa?" className={campo} /></label>
               <label className="grid gap-1 text-xs text-suave sm:col-span-6">Como<textarea value={a.como ?? ''} onChange={(e) => ac(i, { como: e.target.value })} rows={2} placeholder="Quais passos? Quem precisa ser envolvido? Como saber que terminou?" className={campo} /></label>
               <label className="grid gap-1 text-xs text-suave sm:col-span-2">Quem *<input placeholder="Quem tem autonomia?" value={a.responsavel} onChange={(e) => ac(i, { responsavel: e.target.value })} className={campo} /></label>
@@ -267,64 +248,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
       </section>
 
       <section className={passo}>
-        <h2 className={tit}>6. Redistribuição de tarefas</h2>
-        <Guia itens={GUIAS.redistribuicao} />
-        <div className="grid gap-2">
-          {reds.length === 0 && <p className="text-xs text-suave">Nenhuma redistribuição ainda.</p>}
-          {reds.map((r, i) => {
-            const de = r.de ? equipe.find((m) => m.id === r.de) : undefined
-            const para = r.para ? equipe.find((m) => m.id === r.para) : undefined
-            const destinos = [...equipe].filter((m) => m.id !== r.de).sort((a, b) => a.horas - b.horas)
-            return (
-              <fieldset key={i} className="grid gap-2 rounded-xl border border-borda bg-superficie-2 p-3 sm:grid-cols-6">
-                <legend className="px-1 text-xs font-semibold text-suave">Redistribuição {i + 1}</legend>
-                <label className="grid gap-1 text-xs text-suave sm:col-span-3">De quem (maiores bancos primeiro)
-                  <select value={r.de ?? ''} onChange={(e) => { const m = membro(e.target.value); rd(i, { de: m?.id ?? null, de_nome: m?.nome ?? '', de_horas: m?.horas ?? 0, ...(m && r.para === m.id ? { para: null, para_nome: '', para_horas: 0 } : {}) }) }} className={campo}>
-                    <option value="">Escolha a pessoa</option>
-                    {equipe.map((m) => <option key={m.id} value={m.id}>{rot(m)}</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs text-suave sm:col-span-3">Para quem (menores bancos primeiro)
-                  <select value={r.para ?? ''} disabled={!r.de} onChange={(e) => { const m = membro(e.target.value); rd(i, { para: m?.id ?? null, para_nome: m?.nome ?? '', para_horas: m?.horas ?? 0 }) }} className={campo}>
-                    <option value="">{r.de ? 'Escolha quem assume' : 'Escolha primeiro de quem sai'}</option>
-                    {destinos.map((m) => <option key={m.id} value={m.id}>{rot(m)}{de && m.funcao === de.funcao ? ' · mesma função' : ''}</option>)}
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs text-suave sm:col-span-3">Qual tarefa passa?<input value={r.tarefa} onChange={(e) => rd(i, { tarefa: e.target.value })} placeholder="Ex.: conciliação de fornecedores" className={campo} /></label>
-                <label className="grid gap-1 text-xs text-suave">A partir de<input type="date" value={r.inicio} min={hoje} onChange={(e) => rd(i, { inicio: e.target.value })} className={campo} /></label>
-                <label className="flex items-end gap-2 pb-2 text-xs sm:col-span-2"><input type="checkbox" checked={r.treino} onChange={(e) => rd(i, { treino: e.target.checked })} className="accent-[var(--cor-laranja)]" />Precisa de treinamento / acompanhamento</label>
-                {de && para && (
-                  <p className="text-xs sm:col-span-6"><strong>{de.nome}</strong> <span className="text-ruim">{Math.round(de.horas)} h</span> → <strong>{para.nome}</strong> <span className="text-bom">{Math.round(para.horas)} h</span>
-                    {de.funcao !== para.funcao && <span className="ml-2 text-alerta">funções diferentes: confira se precisa treinar</span>}</p>
-                )}
-                <div className="sm:col-span-6"><button type="button" onClick={() => set({ redistribuicoes: reds.filter((_, j) => j !== i) })} className="text-xs text-ruim underline">remover</button></div>
-              </fieldset>
-            )
-          })}
-        </div>
-        <button type="button" disabled={equipe.length < 2} onClick={() => set({ redistribuicoes: [...reds, novaRed()] })} className={`${b} w-fit border border-borda hover:border-laranja`}>+ Adicionar redistribuição</button>
-        <textarea value={p.redistribuicao} onChange={(e) => set({ redistribuicao: e.target.value })} rows={2} aria-label="Observações da redistribuição"
-          placeholder="Observações (opcional): como será o acompanhamento, prazos de transição…" className={campo} />
-      </section>
-
-      <section className={passo}>
-        <h2 className={tit}>7. Apoio necessário</h2>
-        <Guia itens={GUIAS.apoio} />
-        <div className="flex flex-wrap gap-2">
-          {APOIOS.map((a) => (
-            <label key={a} className="flex items-center gap-2 rounded-full border border-borda px-3 py-1.5 text-sm has-[:checked]:border-laranja has-[:checked]:text-laranja">
-              <input type="checkbox" checked={p.apoio.includes(a)} onChange={() => set({ apoio: p.apoio.includes(a) ? p.apoio.filter((x) => x !== a) : [...p.apoio, a] })} className="accent-[var(--cor-laranja)]" />{a}
-            </label>
-          ))}
-        </div>
-        <input value={p.apoio_obs} onChange={(e) => set({ apoio_obs: e.target.value })} aria-label="Detalhe do apoio" placeholder="Detalhe: o que precisa e de quem" className={campo} />
-      </section>
-
-      <section className={passo}>
-        <h2 className={tit}>8. Acompanhamento, riscos e meta</h2>
-        <Guia itens={GUIAS.acompanhamento} />
-        <label className="grid gap-1 text-xs text-suave">Como vamos medir (indicadores)<textarea value={p.indicadores ?? ''} onChange={(e) => set({ indicadores: e.target.value })} rows={2} placeholder="Ex.: banco do setor por semana, horas extras no fechamento, nº de tarefas com backup treinado" className={campo} /></label>
-        <label className="grid gap-1 text-xs text-suave">Riscos e como evitá-los<textarea value={p.riscos ?? ''} onChange={(e) => set({ riscos: e.target.value })} rows={2} placeholder="Ex.: férias do backup em janeiro → treinar uma segunda pessoa" className={campo} /></label>
+        <h2 className={tit}>4. Meta e reavaliação</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-xs text-suave">Reduzir o banco do setor em (%) *<input type="number" min={1} max={100} value={p.meta_pct || ''} onChange={(e) => set({ meta_pct: Number(e.target.value) })} className={campo} /></label>
           <label className="grid gap-1 text-xs text-suave">Reavaliar em *<input type="date" value={p.reavaliacao} min={hoje} onChange={(e) => set({ reavaliacao: e.target.value })} className={campo} /></label>

@@ -89,7 +89,7 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
             <thead className="text-left text-suave"><tr><th className="py-1 pr-2">O quê</th><th className="pr-2">Por quê</th><th className="pr-2">Onde</th><th className="pr-2">Quem</th><th className="pr-2">Quando</th><th className="pr-2">Como</th><th className="pr-2">Quanto</th><th className="pr-2">h/mês</th><th>Andamento</th></tr></thead>
             <tbody>{p.acoes.map((a, i) => (
               <tr key={i} className="border-t border-borda align-top">
-                <td className="py-1 pr-2 font-semibold">{a.o_que}<span className="block font-normal text-suave">{a.tipo}</span></td><td className="pr-2">{a.por_que || '—'}</td><td className="pr-2">{a.onde || '—'}</td>
+                <td className="py-1 pr-2 font-semibold">{a.o_que}<span className="block font-normal text-suave">{a.tipo}</span>{a.de && a.para && <span className="block font-normal">{a.de.nome} <span className="text-ruim">{Math.round(a.de.horas)} h</span> → {a.para.nome} <span className="text-bom">{Math.round(a.para.horas)} h</span></span>}</td><td className="pr-2">{a.por_que || '—'}</td><td className="pr-2">{a.onde || '—'}</td>
                 <td className="pr-2">{a.responsavel}</td><td className="pr-2">{a.prazo ? dataCurta(a.prazo) : '—'}</td><td className="pr-2">{a.como || '—'}</td>
                 <td className="pr-2">{a.custo ? brl(a.custo) : '—'}</td><td className="pr-2">{a.horas_mes || '—'}</td>
                 <td className={a.status === 'feito' ? 'text-bom' : a.status === 'andamento' ? 'text-alerta' : 'text-suave'}>{STATUS_ACAO[a.status]}</td>
