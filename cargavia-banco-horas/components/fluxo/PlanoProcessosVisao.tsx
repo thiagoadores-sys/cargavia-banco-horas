@@ -1,4 +1,4 @@
-import { CATEGORIAS_6M, ROTEIRO, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
+import { CATEGORIAS_6M, IMPACTOS, ROTEIRO, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
 import { dataCurta } from '@/lib/fluxo'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -11,7 +11,7 @@ function Espinha({ p }: { p: PlanoProcessos }) {
       <p className="text-xs font-bold">{c.titulo}</p>
       <ul className="mt-1 grid gap-0.5 text-[11px]">
         {(ish[c.id] ?? []).length === 0 && <li className="text-neutro">—</li>}
-        {(ish[c.id] ?? []).map((x, i) => <li key={i} className={x.principal ? 'font-semibold text-laranja' : 'text-suave'}>{x.principal ? '★ ' : '• '}{x.texto}</li>)}
+        {(ish[c.id] ?? []).map((x, i) => <li key={i} className={x.principal ? 'font-semibold text-laranja' : 'text-suave'}>{x.principal ? '★ ' : '• '}{x.texto}{x.impacto ? <span className={`ml-1 ${x.impacto === 'alto' ? 'text-ruim' : x.impacto === 'medio' ? 'text-alerta' : 'text-bom'}`}>({IMPACTOS[x.impacto].toLowerCase()})</span> : null}</li>)}
       </ul>
     </div>
   )
