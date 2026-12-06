@@ -39,13 +39,18 @@ export async function salvarMeta(f: FormData) {
   redirect(`/metas?mes=${s(f, 'competencia')}&${error ? `erro=${encodeURIComponent(limpa(error.message))}` : 'ok=1'}`)
 }
 
-export async function importarBanco(inicio: string, fim: string, arquivo: string, linhas: { matricula: string; horas: number }[]): Promise<Retorno & { detalhe?: { importadas: number; ignoradas: number; sem_cadastro: string[] } }> {
+export type ResultadoBanco = Retorno & { detalhe?: {
+  importadas: number; ignoradas: number; nova: boolean; novos: number; cadastro_alterado: number; salarios: number; escalas: number
+  sem_cadastro: string[]; n_sem_cadastro: number; avisos: { matricula: string; texto: string }[]; n_avisos: number
+} }
+// Banco de horas do período de apuração escolhido pelo cliente; o mesmo arquivo atualiza o cadastro
+export async function importarBanco(inicio: string, fim: string, arquivo: string, linhas: Record<string, string | number>[]): Promise<ResultadoBanco> {
   const sb = await createClient()
   const { data, error } = await sb.rpc('f_importar_banco', { p_inicio: inicio, p_fim: fim, p_arquivo: arquivo, p_linhas: linhas })
   if (error) return { erro: limpa(error.message) }
   revalidatePath('/', 'layout')
-  const d = data as { importadas: number; ignoradas: number; sem_cadastro: string[]; nova: boolean }
-  return { ok: `${d.importadas.toLocaleString('pt-BR')} linhas publicadas${d.nova ? ' numa semana nova' : ''}. O painel já mostra os números novos.`, detalhe: d }
+  const d = data as NonNullable<ResultadoBanco['detalhe']>
+  return { ok: `${d.importadas.toLocaleString('pt-BR')} saldos publicados${d.nova ? ' num período novo' : ', substituindo o período anterior'}. O painel já mostra os números novos.`, detalhe: d }
 }
 
 // Contratar × compensar: prioriza vagas (por função) e avisa o RH
