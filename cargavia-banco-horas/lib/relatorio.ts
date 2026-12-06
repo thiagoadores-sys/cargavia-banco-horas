@@ -144,3 +144,49 @@ export function analisar(p: {
     top: p.top.filter((m) => m.pos !== null).slice(0, 10).map((m) => ({ nome: m.nome, setor: `${m.setor} · ${m.unidade}`, horas: m.horas, var: m.horas - m.horas_ant, dias: m.horas / JORNADA })),
   }
 }
+
+// ---------- Formatos de relatório por perfil ----------
+export const SECOES: Record<string, string> = {
+  resumo: 'Resumo da semana', evolucao: 'Evolução e previsão', custo: 'Custo real do banco', vencimentos: 'Horas a vencer',
+  gargalos: 'Onde está o maior gargalo', faixas: 'Proporção de pessoas por faixa de banco', unidades: 'Banco por unidade',
+  setores: 'Setores que mais subiram e mais caíram', capacidade: 'Capacidade efetiva', quadrantes: 'Contratar × compensar × rever processos',
+  causas: 'Possíveis causas', planos: 'Planos de ação sugeridos', abertas: 'Decisões em aberto', eficacia: 'Eficácia das ações',
+  gestores: 'Eficácia por gestor', pessoal: 'Indicadores de pessoal', vagas: 'Vagas abertas por função', top: 'Maiores bancos',
+  cobertura: 'Qualidade dos dados', proximos: 'Próximos passos',
+}
+export const FORMATOS = {
+  presidencia: { titulo: 'Executivo', para: 'Presidência', desc: 'Visão do todo para decidir: meta, custo real, riscos, pessoal e eficácia.',
+    secoes: ['resumo', 'evolucao', 'custo', 'vencimentos', 'gargalos', 'quadrantes', 'pessoal', 'planos', 'eficacia', 'gestores', 'proximos'] },
+  diretoria: { titulo: 'Gestão', para: 'Diretoria', desc: 'Comparativo de unidades e setores, causas, planos e cobrança dos gestores.',
+    secoes: ['resumo', 'evolucao', 'unidades', 'setores', 'quadrantes', 'causas', 'planos', 'abertas', 'eficacia', 'gestores', 'proximos'] },
+  consultor: { titulo: 'Unidade', para: 'Consultor', desc: 'Operação da unidade: onde está o banco, o que vence e o que está em andamento.',
+    secoes: ['resumo', 'faixas', 'setores', 'capacidade', 'vencimentos', 'abertas', 'top'] },
+  gestor: { titulo: 'Minha equipe', para: 'Gestor', desc: 'Saldo da equipe, quem precisa folgar primeiro e as decisões do setor.',
+    secoes: ['resumo', 'faixas', 'vencimentos', 'top', 'abertas'] },
+  rh: { titulo: 'Pessoal', para: 'RH', desc: 'Turnover, absenteísmo, horas extras pagas, férias, vagas e qualidade dos dados.',
+    secoes: ['pessoal', 'capacidade', 'vagas', 'vencimentos', 'faixas', 'top', 'cobertura'] },
+} as const
+export type Formato = keyof typeof FORMATOS
+export const FORMATO_PADRAO: Record<string, Formato> = { mestre: 'presidencia', diretor: 'diretoria', consultor: 'consultor', gestor: 'gestor', rh: 'rh' }
+export const FORMATOS_PERMITIDOS: Record<string, Formato[]> = {
+  mestre: ['presidencia', 'diretoria', 'consultor', 'gestor', 'rh'], diretor: ['diretoria', 'consultor', 'gestor'],
+  consultor: ['consultor', 'gestor'], gestor: ['gestor'], rh: ['rh', 'consultor'],
+}
+
+// Dados complementares de cada formato (montados na página)
+export type Extra = {
+  custo: { completo: number; so: number; convencoes: { nome: string; completo: number; pessoas: number }[] }
+  vencimentos: { a30: number; a60: number; a90: number; a180: number; valorHora: number; pessoas30: number }
+  pessoal: { comp: string | null; heFolhaH: number; heFolhaV: number; heResH: number; heResV: number; turnover: number; adm: number; desl: number; hc: number
+    absPct: number; absH: number; atestado: number; falta: number; absComp: string | null; ferias: number }
+  vagas: { setor: string; funcao: string; qtd: number; status: string; prioridade: boolean; prazo: string | null }[]
+  gestores: { gestor: string; decisoes: number; medidas: number; eficazes: number; abertas: number; pct: number | null }[]
+  abertas: { titulo: string; setor: string; gestor: string; status: string; prazo: string; plano: string | null }[]
+  cobertura: { colaboradores: number; remuneracao: number; escala: number; regra: boolean; ultimaImportacao: string | null }
+}
+
+export function progressoTxt(p: { acoes: { status: string }[] } | null | undefined) {
+  if (!p) return 'aguardando o plano do gestor'
+  const t = p.acoes.length, f = p.acoes.filter((x) => x.status === 'feito').length
+  return `${f} de ${t} ações feitas`
+}
