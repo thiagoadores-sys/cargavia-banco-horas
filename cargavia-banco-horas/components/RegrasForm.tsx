@@ -6,6 +6,7 @@ export type Convencao = {
   id: number; nome: string; sindicato: string; adicional_util: number; adicional_domingo: number; adicional_feriado: number
   prazo_individual_meses: number; prazo_coletivo_meses: number; divisor_padrao: number; regra_descricao: string; regra_confirmada: boolean; vencimento?: string
   modo_he?: string; valor_he_util?: number | null; valor_he_domingo?: number | null; valor_he_feriado?: number | null
+  reflexo_dsr?: number; reflexo_ferias_13?: number; encargo_fgts?: number
 }
 const pct = (v: number) => String(Math.round(Number(v) * 10000) / 100)
 
@@ -43,6 +44,15 @@ export function ConvencaoForm({ c, edita }: { c: Convencao | null; edita: boolea
           </div>
         )}
         <p className="text-[11px] text-neutro">{modo === 'valor_fixo' ? 'Cada hora em aberto vale o R$ do tipo de dia em que foi feita. Domingo ou feriado em branco usam o valor de dia útil. Os percentuais ficam como referência.' : 'Valor da hora extra = valor-hora do colaborador (salário + adicionais ÷ divisor) × (1 + percentual do tipo de dia).'}</p>
+      </fieldset>
+      <fieldset className="grid gap-3 rounded-lg border border-borda p-3">
+        <legend className="px-1 text-xs font-semibold text-suave">Reflexos e encargos sobre a hora extra (custo real)</legend>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className={rot}>Reflexo no DSR (%)<input name="reflexo_dsr" type="number" min={0} max={50} step="0.01" required defaultValue={pct(c?.reflexo_dsr ?? 0.1667)} disabled={!edita} className={campo} /></label>
+          <label className={rot}>Férias + 1/3 e 13º (%)<input name="reflexo_ferias_13" type="number" min={0} max={50} step="0.01" required defaultValue={pct(c?.reflexo_ferias_13 ?? 0.1944)} disabled={!edita} className={campo} /></label>
+          <label className={rot}>FGTS (%)<input name="encargo_fgts" type="number" min={0} max={20} step="0.01" required defaultValue={pct(c?.encargo_fgts ?? 0.08)} disabled={!edita} className={campo} /></label>
+        </div>
+        <p className="text-[11px] text-neutro">Custo de 1 hora = valor da hora extra × (1 + DSR) × (1 + férias e 13º) × (1 + FGTS). Calculado no sistema para cada colaborador desta convenção.</p>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={rot}>Prazo do acordo individual (meses)<input name="prazo_individual_meses" type="number" min={1} max={6} required defaultValue={c?.prazo_individual_meses ?? 6} disabled={!edita} className={campo} /></label>

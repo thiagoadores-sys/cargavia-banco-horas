@@ -39,16 +39,6 @@ export async function salvarMeta(f: FormData) {
   redirect(`/metas?mes=${s(f, 'competencia')}&${error ? `erro=${encodeURIComponent(limpa(error.message))}` : 'ok=1'}`)
 }
 
-export async function salvarRegra(f: FormData) {
-  const sb = await createClient()
-  const n = (k: string) => Number(s(f, k).replace(',', '.')) / 100
-  const { error } = await sb.rpc('f_regra_custo_salvar', {
-    p_vigencia: s(f, 'vigencia'), p_adicional: n('adicional'), p_dsr: n('dsr'), p_ferias_13: n('ferias'), p_fgts: n('fgts'), p_obs: s(f, 'obs'),
-  })
-  revalidatePath('/custos')
-  redirect(`/custos?${error ? `erro=${encodeURIComponent(limpa(error.message))}` : 'ok=1'}`)
-}
-
 export async function importarBanco(inicio: string, fim: string, arquivo: string, linhas: { matricula: string; horas: number }[]): Promise<Retorno & { detalhe?: { importadas: number; ignoradas: number; sem_cadastro: string[] } }> {
   const sb = await createClient()
   const { data, error } = await sb.rpc('f_importar_banco', { p_inicio: inicio, p_fim: fim, p_arquivo: arquivo, p_linhas: linhas })
@@ -101,6 +91,7 @@ export async function salvarConvencao(_: Retorno, f: FormData): Promise<Retorno>
     divisor_padrao: Number(s(f, 'divisor_padrao')), regra_descricao: s(f, 'regra_descricao'), regra_confirmada: f.get('regra_confirmada') === 'on',
     vencimento: s(f, 'vencimento') || 'mes_fechado', modo_he: s(f, 'modo_he') || 'percentual',
     valor_he_util: s(f, 'valor_he_util'), valor_he_domingo: s(f, 'valor_he_domingo'), valor_he_feriado: s(f, 'valor_he_feriado'),
+    reflexo_dsr: pct('reflexo_dsr'), reflexo_ferias_13: pct('reflexo_ferias_13'), encargo_fgts: pct('encargo_fgts'),
   } })
   if (error) return { erro: limpa(error.message) }
   revalidatePath('/', 'layout')
