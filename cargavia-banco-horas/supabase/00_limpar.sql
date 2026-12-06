@@ -6,7 +6,7 @@
 drop schema if exists seed cascade;
 drop trigger if exists ao_criar_usuario on auth.users;
 drop table if exists
-  public.convencao_vinculos, public.banco_lancamentos, public.remuneracoes, public.feriados, public.convencoes,
+  public.convencao_vinculos, public.absenteismo, public.banco_lancamentos, public.remuneracoes, public.feriados, public.convencoes,
   public.vagas, public.vagas_prioridade, public.quadro_novo, public.auditoria, public.importacoes, public.regras_custo,
   public.notificacoes, public.folgas, public.decisao_medicoes, public.decisao_eventos, public.decisoes, public.escalas,
   public.metas, public.horas_possiveis, public.turnover, public.horas_extras, public.quadro, public.ferias,

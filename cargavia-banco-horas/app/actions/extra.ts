@@ -136,3 +136,17 @@ export async function salvarNatureza(f: FormData) {
   revalidatePath('/', 'layout')
   redirect(`/regras${error ? `?erro=${encodeURIComponent(limpa(error.message))}` : '?ok=natureza'}#natureza`)
 }
+
+// Bases de pessoal: quadro, turnover, horas extras (folha e rescisão) e absenteísmo
+export type ResultadoPessoal = Retorno & { detalhe?: {
+  total: number; ok: number; gravado: boolean; competencia: string; resumo: Record<string, number>
+  erros: { linha: number; texto: string }[]; avisos: { linha: number; texto: string }[]; n_erros: number; n_avisos: number
+} }
+export async function importarPessoal(base: string, inicio: string, fim: string, arquivo: string, linhas: Record<string, string>[], gravar: boolean): Promise<ResultadoPessoal> {
+  const sb = await createClient()
+  const { data, error } = await sb.rpc('f_importar_pessoal', { p_base: base, p_inicio: inicio, p_fim: fim, p_arquivo: arquivo, p_linhas: linhas, p_gravar: gravar })
+  if (error) return { erro: limpa(error.message) }
+  const d = data as NonNullable<ResultadoPessoal['detalhe']>
+  if (gravar) revalidatePath('/', 'layout')
+  return { ok: gravar ? `${d.ok.toLocaleString('pt-BR')} linhas publicadas na competência ${d.competencia.slice(5, 7)}/${d.competencia.slice(0, 4)}. Os indicadores já usam os dados novos.` : undefined, detalhe: d }
+}

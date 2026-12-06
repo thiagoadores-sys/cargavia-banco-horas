@@ -23,12 +23,14 @@ export default async function VisaoGeral({ searchParams }: { searchParams: SP })
   )
   if (ctx.semAcesso) return <>{barra}<SemEscopo /></>
 
-  const [r, evo, rank, mat] = await Promise.all([
+  const [r, evo, rank, mat, absR] = await Promise.all([
     resumo(ctx.supabase, ctx.filtros),
     evolucao(ctx.supabase, ctx.filtros),
     ranking(ctx.supabase, ctx.filtros, dim),
     matriz(ctx.supabase, ctx.filtros),
+    ctx.supabase.rpc('f_absenteismo', { p_semana: ctx.filtros.semana, p_unidade: ctx.filtros.unidade, p_diretoria: ctx.filtros.diretoria, p_setor: ctx.filtros.setor }),
   ])
+  const abs = (absR.data ?? { pct: 0, horas: 0, atestado: 0, falta: 0, outros: 0, competencia: null }) as { pct: number; horas: number; atestado: number; falta: number; outros: number; competencia: string | null }
   if (!r) return <>{barra}<Vazio texto="Sem dados para esta seleção." /></>
 
   const semana = ctx.semanas.find((s) => s.id === ctx.filtros.semana)!
@@ -85,11 +87,13 @@ export default async function VisaoGeral({ searchParams }: { searchParams: SP })
           </>} />
       </section>
 
-      <section aria-label="Indicadores de apoio" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Indicadores de apoio" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi titulo={`Horas extras pagas · ${fmtCompetencia(r.competencia_ant)}`} valor={fmtMoeda(custoHe)}
           detalhe={<p>Folha {fmtMoedaCurta(r.he_folha_valor)} ({fmtHoras(r.he_folha_horas)} h) · Rescisão {fmtMoedaCurta(r.he_rescisao_valor)}</p>} />
         <Kpi titulo={`Turnover · ${fmtCompetencia(r.competencia_ant)}`} valor={fmtPct(tn, 2)}
           detalhe={<p>{fmtInt(r.tn_adm)} admissões · {fmtInt(r.tn_desl)} desligamentos · HC {fmtInt(r.tn_hc)}</p>} />
+        <Kpi titulo={`Absenteísmo${abs.competencia ? ` · ${fmtCompetencia(abs.competencia)}` : ''}`} valor={fmtPct(Number(abs.pct), 2)}
+          detalhe={<p>{fmtHoras(Number(abs.horas))} h ausentes · atestado {fmtHoras(Number(abs.atestado))} h · faltas {fmtHoras(Number(abs.falta))} h</p>} />
         <Kpi titulo="Defasagem do quadro" valor={`${fmtInt(vagas)} vagas`}
           detalhe={<p>{fmtPct(r.quadro_limite ? vagas / r.quadro_limite : 0)} do limite · {fmtInt(r.quadro_ocupado)} de {fmtInt(r.quadro_limite)}</p>} />
         <Kpi titulo="Férias na semana" valor={`${fmtInt(r.ferias)} pessoas`}
