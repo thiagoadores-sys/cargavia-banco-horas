@@ -86,7 +86,7 @@ export const GUIAS = {
     'Pare quando a resposta for algo que a equipe ou a empresa consegue mudar.', 'Teste: se resolvermos isso, o problema volta?'],
   acoes: ['Qual ação concreta elimina a causa raiz, e não só o sintoma?', 'Quem tem autonomia para executar?',
     'Até quando é realista concluir?', 'Precisa de investimento ou de outra área?', 'Quantas horas por mês essa ação deve evitar?'],
-  redistribuicao: ['Quem tem menos banco e pode assumir parte das tarefas?', 'Que tarefas podem mudar de mãos sem perder qualidade?',
+  redistribuicao: ['Escolha de quem sai a tarefa (comece pelos maiores bancos) e para quem vai (os menores bancos aparecem primeiro).', 'Quem tem menos banco e pode assumir parte das tarefas?', 'Que tarefas podem mudar de mãos sem perder qualidade?',
     'Precisa treinar? Por quanto tempo alguém acompanha?', 'Como garantir que a tarefa não volte para a mesma pessoa?'],
   apoio: ['Alguma ação depende de TI, de outra área ou de fornecedor?', 'Precisa de orçamento?', 'A Presidência precisa decidir ou destravar algo?'],
   acompanhamento: ['Que número vai mostrar que melhorou?', 'Com que frequência a equipe vai olhar esse número?',
@@ -102,13 +102,14 @@ export type AcaoPlano = {
   o_que: string; tipo: string; responsavel: string; prazo: string; horas_mes: number; status: keyof typeof STATUS_ACAO
   por_que?: string; onde?: string; como?: string; custo?: number
 }
+export type Redistribuicao = { de: number | null; de_nome: string; de_horas: number; para: number | null; para_nome: string; para_horas: number; tarefa: string; inicio: string; treino: boolean }
 export type Causa = { texto: string; principal: boolean; impacto?: keyof typeof IMPACTOS; outra?: boolean }
 export type PlanoProcessos = {
   problema?: { descricao: string; onde: string; quando: string; impacto: string }
   diagnostico: ItemDiagnostico[]
   ishikawa?: Record<string, Causa[]>
   porques?: string[]; causa_raiz?: string
-  acoes: AcaoPlano[]; redistribuicao: string; apoio: string[]; apoio_obs: string
+  acoes: AcaoPlano[]; redistribuicao: string; redistribuicoes?: Redistribuicao[]; apoio: string[]; apoio_obs: string
   indicadores?: string; riscos?: string
   meta_pct: number; reavaliacao: string; enviado_em?: string | null; atualizado_em?: string | null
 }

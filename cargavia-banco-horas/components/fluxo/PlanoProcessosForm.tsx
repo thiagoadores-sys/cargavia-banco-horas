@@ -1,7 +1,7 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
-import { APOIOS, CATEGORIAS_6M, GUIAS, IMPACTOS, ROTEIRO, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos } from '@/lib/processos'
+import { APOIOS, CATEGORIAS_6M, GUIAS, IMPACTOS, ROTEIRO, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos, type Redistribuicao } from '@/lib/processos'
 import { campo } from '@/lib/ui'
 
 const b = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
@@ -19,8 +19,9 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
 
 // Plano de revisão de processos:
 // problema → checklist (6 pontos) → espinha de peixe (6M) → 5 porquês e causa raiz → ações 5W2H → redistribuição → apoio → indicadores, riscos e meta
-export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, metaSugerida, prazo, hoje, enviado, contexto }: {
-  id: string; inicial: PlanoProcessos | null; pedidos: string[]; pessoas: { nome: string; funcao: string; horas: number }[]
+type Membro = { id: number; nome: string; funcao: string; horas: number }
+export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, metaSugerida, prazo, hoje, enviado, contexto }: {
+  id: string; inicial: PlanoProcessos | null; pedidos: string[]; pessoas: { nome: string; funcao: string; horas: number }[]; equipe: Membro[]
   metaSugerida: number; prazo: string; hoje: string; enviado: boolean; contexto: string
 }) {
   const [p, setP] = useState<PlanoProcessos>(() => {
@@ -59,6 +60,11 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, metaSugerida
   const passo = 'grid gap-3 rounded-2xl border border-borda bg-superficie p-4'
   const tit = 'text-sm font-bold'
   const pr = p.problema ?? { descricao: '', onde: '', quando: '', impacto: '' }
+  const reds = p.redistribuicoes ?? []
+  const rd = (i: number, v: Partial<Redistribuicao>) => set({ redistribuicoes: reds.map((r, j) => (j === i ? { ...r, ...v } : r)) })
+  const novaRed = (): Redistribuicao => ({ de: null, de_nome: '', de_horas: 0, para: null, para_nome: '', para_horas: 0, tarefa: '', inicio: hoje, treino: false })
+  const membro = (v: string) => equipe.find((m) => m.id === Number(v))
+  const rot = (m: Membro) => `${m.nome} · ${m.funcao} · ${Math.round(m.horas)} h`
   const nCheck = [pr.descricao.trim() && pr.impacto.trim(), verificados === 6, causas.length >= 3 && principais.length > 0, (p.causa_raiz ?? '').trim(),
     p.acoes.every((a) => a.o_que.trim() && a.responsavel.trim() && a.prazo), p.meta_pct > 0 && p.reavaliacao].filter(Boolean).length
 
@@ -217,14 +223,42 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, metaSugerida
       <section className={passo}>
         <h2 className={tit}>6. Redistribuição de tarefas</h2>
         <Guia itens={GUIAS.redistribuicao} />
-        {pessoas.length > 0 && (
-          <div className="grid gap-1 text-xs">
-            <p className="text-suave">Maiores bancos do setor (ponto de partida):</p>
-            <ul className="flex flex-wrap gap-2">{pessoas.map((x) => <li key={x.nome} className="rounded-full bg-superficie-2 px-3 py-1">{x.nome} · {x.funcao} · <strong>{Math.round(x.horas)} h</strong></li>)}</ul>
-          </div>
-        )}
-        <textarea value={p.redistribuicao} onChange={(e) => set({ redistribuicao: e.target.value })} rows={3} aria-label="Redistribuição de tarefas"
-          placeholder="De quem → para quem, quais tarefas e a partir de quando. Ex.: conciliação de fornecedores passa da Ana para o Bruno a partir de 15/12, com 2 semanas de acompanhamento." className={campo} />
+        <div className="grid gap-2">
+          {reds.length === 0 && <p className="text-xs text-suave">Nenhuma redistribuição ainda.</p>}
+          {reds.map((r, i) => {
+            const de = r.de ? equipe.find((m) => m.id === r.de) : undefined
+            const para = r.para ? equipe.find((m) => m.id === r.para) : undefined
+            const destinos = [...equipe].filter((m) => m.id !== r.de).sort((a, b) => a.horas - b.horas)
+            return (
+              <fieldset key={i} className="grid gap-2 rounded-xl border border-borda bg-superficie-2 p-3 sm:grid-cols-6">
+                <legend className="px-1 text-xs font-semibold text-suave">Redistribuição {i + 1}</legend>
+                <label className="grid gap-1 text-xs text-suave sm:col-span-3">De quem (maiores bancos primeiro)
+                  <select value={r.de ?? ''} onChange={(e) => { const m = membro(e.target.value); rd(i, { de: m?.id ?? null, de_nome: m?.nome ?? '', de_horas: m?.horas ?? 0, ...(m && r.para === m.id ? { para: null, para_nome: '', para_horas: 0 } : {}) }) }} className={campo}>
+                    <option value="">Escolha a pessoa</option>
+                    {equipe.map((m) => <option key={m.id} value={m.id}>{rot(m)}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs text-suave sm:col-span-3">Para quem (menores bancos primeiro)
+                  <select value={r.para ?? ''} disabled={!r.de} onChange={(e) => { const m = membro(e.target.value); rd(i, { para: m?.id ?? null, para_nome: m?.nome ?? '', para_horas: m?.horas ?? 0 }) }} className={campo}>
+                    <option value="">{r.de ? 'Escolha quem assume' : 'Escolha primeiro de quem sai'}</option>
+                    {destinos.map((m) => <option key={m.id} value={m.id}>{rot(m)}{de && m.funcao === de.funcao ? ' · mesma função' : ''}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs text-suave sm:col-span-3">Qual tarefa passa?<input value={r.tarefa} onChange={(e) => rd(i, { tarefa: e.target.value })} placeholder="Ex.: conciliação de fornecedores" className={campo} /></label>
+                <label className="grid gap-1 text-xs text-suave">A partir de<input type="date" value={r.inicio} min={hoje} onChange={(e) => rd(i, { inicio: e.target.value })} className={campo} /></label>
+                <label className="flex items-end gap-2 pb-2 text-xs sm:col-span-2"><input type="checkbox" checked={r.treino} onChange={(e) => rd(i, { treino: e.target.checked })} className="accent-[var(--cor-laranja)]" />Precisa de treinamento / acompanhamento</label>
+                {de && para && (
+                  <p className="text-xs sm:col-span-6"><strong>{de.nome}</strong> <span className="text-ruim">{Math.round(de.horas)} h</span> → <strong>{para.nome}</strong> <span className="text-bom">{Math.round(para.horas)} h</span>
+                    {de.funcao !== para.funcao && <span className="ml-2 text-alerta">funções diferentes: confira se precisa treinar</span>}</p>
+                )}
+                <div className="sm:col-span-6"><button type="button" onClick={() => set({ redistribuicoes: reds.filter((_, j) => j !== i) })} className="text-xs text-ruim underline">remover</button></div>
+              </fieldset>
+            )
+          })}
+        </div>
+        <button type="button" disabled={equipe.length < 2} onClick={() => set({ redistribuicoes: [...reds, novaRed()] })} className={`${b} w-fit border border-borda hover:border-laranja`}>+ Adicionar redistribuição</button>
+        <textarea value={p.redistribuicao} onChange={(e) => set({ redistribuicao: e.target.value })} rows={2} aria-label="Observações da redistribuição"
+          placeholder="Observações (opcional): como será o acompanhamento, prazos de transição…" className={campo} />
       </section>
 
       <section className={passo}>

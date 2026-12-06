@@ -80,7 +80,17 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
           </table>
         </div>
       </div>
-      {p.redistribuicao && <p><strong>Redistribuição:</strong> {p.redistribuicao}</p>}
+      {(p.redistribuicoes ?? []).length > 0 && (
+        <div className={sec}><p className={h}>Redistribuição de tarefas</p>
+          <ul className="grid gap-1 text-xs">
+            {(p.redistribuicoes ?? []).map((r, i) => (
+              <li key={i}><strong>{r.de_nome || '—'}</strong> <span className="text-ruim">{Math.round(r.de_horas)} h</span> → <strong>{r.para_nome || '—'}</strong> <span className="text-bom">{Math.round(r.para_horas)} h</span>
+                {r.tarefa ? ` · ${r.tarefa}` : ''}{r.inicio ? ` · a partir de ${dataCurta(r.inicio)}` : ''}{r.treino ? ' · com treinamento' : ''}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {p.redistribuicao && <p><strong>{(p.redistribuicoes ?? []).length ? 'Observações da redistribuição' : 'Redistribuição'}:</strong> {p.redistribuicao}</p>}
       {(p.apoio.length > 0 || p.apoio_obs) && <p><strong>Apoio necessário:</strong> {p.apoio.join(', ')}{p.apoio_obs ? ` · ${p.apoio_obs}` : ''}</p>}
       {p.indicadores && <p><strong>Como vamos medir:</strong> {p.indicadores}</p>}
       {p.riscos && <p><strong>Riscos:</strong> {p.riscos}</p>}

@@ -17,6 +17,12 @@ export default async function PlanoRevisao({ params }: { params: Promise<{ id: s
   const { data: sem } = await supabase.rpc('semana_atual')
   const { data: top } = await supabase.rpc('f_topo_setores', { p_semana: sem, p_setores: [d.setor_id] })
   const pessoas = ((top ?? []) as { nome: string; funcao: string; horas: number }[]).slice(0, 6).map((x) => ({ ...x, horas: Number(x.horas) }))
+  // Equipe do setor com o banco de cada um (para a redistribuição por seleção)
+  const { data: eq } = await supabase.from('banco_horas').select('horas, colaboradores(id, nome, funcao, situacao)').eq('semana_id', sem).eq('setor_id', d.setor_id).limit(1000)
+  const equipe = ((eq ?? []) as unknown as { horas: number; colaboradores: { id: number; nome: string; funcao: string; situacao: string } | null }[])
+    .filter((x) => x.colaboradores && x.colaboradores.situacao !== 'Desligado')
+    .map((x) => ({ id: x.colaboradores!.id, nome: x.colaboradores!.nome, funcao: x.colaboradores!.funcao, horas: Number(x.horas) }))
+    .sort((a, b) => b.horas - a.horas)
   const editavel = d.status === 'aguardando' || d.status === 'execucao'
 
   return (
@@ -30,7 +36,7 @@ export default async function PlanoRevisao({ params }: { params: Promise<{ id: s
       </p>
       <div className="mt-5">
         {editavel ? (
-          <PlanoProcessosForm id={d.id} inicial={d.plano_processos ?? null} pedidos={pedidos(d.descricao)} pessoas={pessoas}
+          <PlanoProcessosForm id={d.id} inicial={d.plano_processos ?? null} pedidos={pedidos(d.descricao)} pessoas={pessoas} equipe={equipe}
             metaSugerida={d.meta_reducao} prazo={d.prazo} hoje={hoje()} enviado={d.status === 'execucao'}
             contexto={`Setor com quadro completo e banco de ${horasTxt(d.banco_inicial)} no pedido da Presidência.`} />
         ) : <p className="text-sm text-suave">Esta decisão está como “{d.status}” e o plano não pode mais ser editado.</p>}

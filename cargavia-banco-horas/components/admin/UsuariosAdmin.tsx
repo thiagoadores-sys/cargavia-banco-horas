@@ -208,14 +208,33 @@ function FormUsuario({ perfil, meuId, unidades, diretorias, setores, onFechar }:
   )
 }
 
+// Lista de marcação com pesquisa: o filtro só esconde (as marcações escondidas continuam no formulário)
 function Checks({ titulo, nome, itens, marcados, ocultos }: { titulo?: string; nome: string; itens: Op[]; marcados: number[]; ocultos?: Set<number> }) {
+  const [sel, setSel] = useState<Set<number>>(() => new Set(marcados))
+  const [q, setQ] = useState('')
+  const [soMarcados, setSoMarcados] = useState(false)
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const termos = norm(q).split(/\s+/).filter(Boolean)
+  const visivel = (i: Op) => !ocultos?.has(i.id) && (!soMarcados || sel.has(i.id)) && termos.every((t) => norm(i.nome).includes(t))
+  const visiveis = itens.filter(visivel)
+  const marcarVisiveis = (v: boolean) => { const n = new Set(sel); visiveis.forEach((i) => (v ? n.add(i.id) : n.delete(i.id))); setSel(n) }
   return (
     <fieldset>
       {titulo && <legend className="mb-2 text-sm font-medium">{titulo}</legend>}
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Pesquisar ${titulo?.toLowerCase() ?? 'setores'}…`}
+          aria-label={`Pesquisar ${titulo?.toLowerCase() ?? 'setores'}`} className="min-w-48 flex-1 rounded-lg border border-borda bg-fundo px-3 py-2 text-sm" />
+        <span className="text-suave" aria-live="polite">{sel.size} marcado(s) · {visiveis.length} na lista</span>
+        <button type="button" onClick={() => marcarVisiveis(true)} className="rounded border border-borda px-2 py-1 hover:border-laranja">Marcar visíveis</button>
+        <button type="button" onClick={() => marcarVisiveis(false)} className="rounded border border-borda px-2 py-1 hover:border-laranja">Desmarcar visíveis</button>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={soMarcados} onChange={(e) => setSoMarcados(e.target.checked)} className="accent-[var(--cor-laranja)]" />Só marcados</label>
+      </div>
       <div className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-borda bg-fundo p-2 sm:grid-cols-2 lg:grid-cols-3">
+        {visiveis.length === 0 && <p className="col-span-full px-2 py-1 text-sm text-suave">Nada encontrado para “{q}”.</p>}
         {itens.map((i) => (
-          <label key={i.id} className={`flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-superficie-2 ${ocultos?.has(i.id) ? 'hidden' : ''}`}>
-            <input type="checkbox" name={nome} value={i.id} defaultChecked={marcados.includes(i.id)} className="h-4 w-4 accent-[var(--cor-laranja)]" />
+          <label key={i.id} className={`flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-superficie-2 ${visivel(i) ? '' : 'hidden'}`}>
+            <input type="checkbox" name={nome} value={i.id} checked={sel.has(i.id)}
+              onChange={() => { const n = new Set(sel); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); setSel(n) }} className="h-4 w-4 accent-[var(--cor-laranja)]" />
             {i.nome}
           </label>
         ))}
