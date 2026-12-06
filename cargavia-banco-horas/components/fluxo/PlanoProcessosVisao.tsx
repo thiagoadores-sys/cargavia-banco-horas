@@ -1,4 +1,4 @@
-import { CATEGORIAS_6M, IMPACTOS, ROTEIRO, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
+import { CATEGORIAS_6M, ROTEIRO, diagnosticar, faixaGut, notaGut, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
 import { dataCurta } from '@/lib/fluxo'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -11,7 +11,7 @@ function Espinha({ p }: { p: PlanoProcessos }) {
       <p className="text-xs font-bold">{c.titulo}</p>
       <ul className="mt-1 grid gap-0.5 text-[11px]">
         {(ish[c.id] ?? []).length === 0 && <li className="text-neutro">—</li>}
-        {(ish[c.id] ?? []).map((x, i) => <li key={i} className={x.principal ? 'font-semibold text-laranja' : 'text-suave'}>{x.principal ? '★ ' : '• '}{x.texto}{x.impacto ? <span className={`ml-1 ${x.impacto === 'alto' ? 'text-ruim' : x.impacto === 'medio' ? 'text-alerta' : 'text-bom'}`}>({IMPACTOS[x.impacto].toLowerCase()})</span> : null}</li>)}
+        {(ish[c.id] ?? []).map((x, i) => <li key={i} className={x.principal ? 'font-semibold text-laranja' : 'text-suave'}>{x.principal ? '★ ' : '• '}{x.texto}<span className={`ml-1 ${faixaGut(notaGut(x)).cor}`}>({notaGut(x)})</span></li>)}
       </ul>
     </div>
   )
@@ -32,6 +32,7 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
   const prog = progresso(p)
   const problemas = ROTEIRO.map((r, i) => ({ r, d: p.diagnostico[i] })).filter((x) => x.d?.problema)
   const porques = (p.porques ?? []).filter((x) => x.trim())
+  const dx = diagnosticar(p.ishikawa)
   const sec = 'grid gap-2'
   const h = 'font-semibold'
   return (
@@ -59,7 +60,23 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
           <ul className="grid gap-1">{problemas.map(({ r, d }) => <li key={r.id}><strong>{r.titulo}:</strong> <span className="text-suave">{d.obs || 'sem descrição'}</span></li>)}</ul>
         )}
       </div>
-      {p.ishikawa && <div className={sec}><p className={h}>Espinha de peixe (6M)</p><Espinha p={p} /></div>}
+      {p.ishikawa && <div className={sec}><p className={h}>Espinha de peixe (6M) · nota GUT entre parênteses</p><Espinha p={p} /></div>}
+      {dx.ranking.length > 0 && (
+        <div className={sec}><p className={h}>Diagnóstico</p>
+          <p className="text-xs">{dx.texto}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="text-left text-suave"><tr><th className="py-1 pr-2">#</th><th className="pr-2">Causa</th><th className="pr-2">Categoria</th><th className="pr-2">G × U × T</th><th className="pr-2">Nota</th><th>Prioridade</th></tr></thead>
+              <tbody>{dx.ranking.slice(0, 10).map((r, i) => (
+                <tr key={r.cat + r.texto} className="border-t border-borda">
+                  <td className="py-1 pr-2">{i + 1}</td><td className="pr-2">{r.principal ? '★ ' : ''}{r.texto}{dx.pareto.includes(r) ? <span className="ml-1 text-[#93C5FD]">· Pareto</span> : null}</td>
+                  <td className="pr-2">{r.cat}</td><td className="pr-2 tabular-nums">{r.g ?? '–'} × {r.u ?? 3} × {r.t ?? 3}</td>
+                  <td className="pr-2 font-bold tabular-nums">{r.nota}</td><td className={`font-semibold ${faixaGut(r.nota).cor}`}>{faixaGut(r.nota).rotulo}</td>
+                </tr>))}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {(porques.length > 0 || p.causa_raiz) && (
         <div className={sec}><p className={h}>Cinco porquês</p>
           <ol className="grid gap-1 text-xs">{porques.map((q, i) => <li key={i}><span className="text-suave">{i + 1}º por quê:</span> {q}</li>)}</ol>

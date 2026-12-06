@@ -1,7 +1,7 @@
 'use client'
 import { useActionState, useState } from 'react'
 import { salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
-import { APOIOS, CATEGORIAS_6M, GUIAS, IMPACTOS, ROTEIRO, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos, type Redistribuicao } from '@/lib/processos'
+import { APOIOS, CATEGORIAS_6M, GUIAS, GUT, ROTEIRO, diagnosticar, faixaGut, notaGut, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos, type Redistribuicao } from '@/lib/processos'
 import { campo } from '@/lib/ui'
 
 const b = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
@@ -44,16 +44,16 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
   const addCausa = (cat: string) => {
     const t = (nova[cat] ?? '').trim()
     if (!t) return
-    set({ ishikawa: { ...ish, [cat]: [...(ish[cat] ?? []), { texto: t, principal: false, impacto: 'medio', outra: true }] } }); setNova({ ...nova, [cat]: '' })
+    set({ ishikawa: { ...ish, [cat]: [...(ish[cat] ?? []), { texto: t, principal: false, outra: true, g: 3, u: 3, t: 3 }] } }); setNova({ ...nova, [cat]: '' })
   }
   const alternar = (cat: string, texto: string) => {
     const l = ish[cat] ?? []
-    set({ ishikawa: { ...ish, [cat]: l.some((x) => x.texto === texto) ? l.filter((x) => x.texto !== texto) : [...l, { texto, principal: false, impacto: 'medio' }] } })
+    set({ ishikawa: { ...ish, [cat]: l.some((x) => x.texto === texto) ? l.filter((x) => x.texto !== texto) : [...l, { texto, principal: false, g: 3, u: 3, t: 3 }] } })
   }
   const mudar = (cat: string, texto: string, v: Partial<Causa>) => set({ ishikawa: { ...ish, [cat]: (ish[cat] ?? []).map((x) => (x.texto === texto ? { ...x, ...v } : x)) } })
-  const ordemImp = { alto: 0, medio: 1, baixo: 2 } as const
-  const causas = CATEGORIAS_6M.flatMap((c) => (ish[c.id] ?? []).map((x) => ({ ...x, cat: c.titulo }))).sort((a, b) => Number(b.principal) - Number(a.principal) || ordemImp[a.impacto ?? 'medio'] - ordemImp[b.impacto ?? 'medio'])
-  const altos = causas.filter((c) => c.impacto === 'alto').length
+  const dx = diagnosticar(ish)
+  const causas = dx.ranking.map((r) => ({ ...r })).sort((a, b) => Number(b.principal) - Number(a.principal) || b.nota - a.nota)
+  const altos = causas.filter((c) => c.nota >= 27).length
   const principais = causas.filter((c) => c.principal)
   const verificados = p.diagnostico.filter((d) => d.verificado).length
   const prog = progresso(p)
@@ -116,7 +116,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
       <section className={passo}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className={tit}>3. Espinha de peixe (Ishikawa · 6M)</h2>
-          <span className="text-xs text-suave">{causas.length} causas · {altos} de alto impacto · {principais.length} principais</span>
+          <span className="text-xs text-suave">{causas.length} causas · {altos} com prioridade alta ou crítica · {principais.length} principais</span>
         </div>
         <Guia itens={GUIAS.ishikawa} />
         <div className="grid gap-3 lg:grid-cols-2">
@@ -133,11 +133,15 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
                   </label>
                   {sel && (
                     <div className="flex flex-wrap items-center gap-2 pl-6 text-[11px]">
-                      <span className="text-suave">Impacto:</span>
-                      {Object.entries(IMPACTOS).map(([k, t]) => (
-                        <button key={k} type="button" aria-pressed={(sel.impacto ?? 'medio') === k} onClick={() => mudar(c.id, texto, { impacto: k as Causa['impacto'] })}
-                          className={`rounded-full border px-2 py-0.5 ${(sel.impacto ?? 'medio') === k ? (k === 'alto' ? 'border-ruim text-ruim' : k === 'medio' ? 'border-alerta text-alerta' : 'border-bom text-bom') : 'border-borda text-suave'}`}>{t}</button>
+                      {(Object.keys(GUT) as (keyof typeof GUT)[]).map((k) => (
+                        <label key={k} title={GUT[k].ajuda} className="flex items-center gap-1 text-suave">{GUT[k].rotulo}
+                          <select value={sel[k] ?? (k === 'g' ? { alto: 5, medio: 3, baixo: 1 }[sel.impacto ?? 'medio'] : 3)} onChange={(e) => mudar(c.id, texto, { [k]: Number(e.target.value) })}
+                            aria-label={`${GUT[k].rotulo} de ${texto}: ${GUT[k].ajuda}`} className="rounded border border-borda bg-fundo px-1 py-0.5 text-texto">
+                            {[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}
+                          </select>
+                        </label>
                       ))}
+                      <span className={`font-bold ${faixaGut(notaGut(sel)).cor}`}>nota {notaGut(sel)} · {faixaGut(notaGut(sel)).rotulo}</span>
                       <button type="button" aria-pressed={sel.principal} onClick={() => mudar(c.id, texto, { principal: !sel.principal })}
                         className={`rounded-full border px-2 py-0.5 ${sel.principal ? 'border-laranja text-laranja' : 'border-borda text-suave'}`}>★ principal</button>
                     </div>
@@ -161,6 +165,48 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
             )
           })}
         </div>
+        <p className="text-[11px] text-suave">Nota GUT = gravidade × urgência × tendência (1 a 125). {(Object.values(GUT)).map((x) => `${x.rotulo}: ${x.ajuda}`).join(' · ')}</p>
+        {dx.ranking.length > 0 && (
+          <div className="grid gap-3 rounded-xl border border-[#60A5FA]/40 bg-[#60A5FA]/5 p-3" aria-live="polite">
+            <p className="text-sm font-bold text-[#93C5FD]">Diagnóstico automático</p>
+            <p className="text-xs">{dx.texto}</p>
+            <div className="grid gap-1">
+              <p className="text-[11px] font-semibold text-suave">Onde o problema se concentra</p>
+              {dx.porCategoria.filter((c) => c.causas > 0).map((c) => (
+                <div key={c.id} className="grid grid-cols-[150px_1fr_60px] items-center gap-2 text-xs">
+                  <span>{c.titulo}</span>
+                  <span className="h-2 overflow-hidden rounded bg-superficie-2"><span className="block h-full bg-[#60A5FA]" style={{ width: `${c.pct * 100}%` }} /></span>
+                  <span className="text-right tabular-nums">{Math.round(c.pct * 100)}%</span>
+                </div>
+              ))}
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="text-left text-suave"><tr><th className="py-1 pr-2">#</th><th className="pr-2">Causa</th><th className="pr-2">Nota</th><th className="pr-2">Prioridade</th><th className="pr-2">Ação sugerida</th><th /></tr></thead>
+                <tbody>{dx.ranking.map((r, i) => {
+                  const noPlano = p.acoes.some((a) => a.por_que === `${r.cat}: ${r.texto}`)
+                  return (
+                    <tr key={r.cat + r.texto} className={`border-t border-borda align-top ${dx.pareto.includes(r) ? '' : 'opacity-70'}`}>
+                      <td className="py-1 pr-2">{i + 1}</td>
+                      <td className="pr-2">{r.principal ? '★ ' : ''}{r.texto}<span className="block text-suave">{r.cat}{dx.pareto.includes(r) ? ' · Pareto 80%' : ''}</span></td>
+                      <td className="pr-2 font-bold tabular-nums">{r.nota}</td>
+                      <td className={`pr-2 font-semibold ${faixaGut(r.nota).cor}`}>{faixaGut(r.nota).rotulo}</td>
+                      <td className="pr-2">{r.acao ?? '—'}</td>
+                      <td className="whitespace-nowrap">
+                        {r.acao && <button type="button" disabled={noPlano} onClick={() => set({ acoes: [...p.acoes.filter((a) => a.o_que.trim()), { ...acaoVazia(prazo), o_que: r.acao!, tipo: r.tipo ?? TIPOS_ACAO[0], por_que: `${r.cat}: ${r.texto}` }] })}
+                          className={`rounded border px-2 py-0.5 ${noPlano ? 'border-bom/40 text-bom' : 'border-borda text-laranja hover:border-laranja'}`}>{noPlano ? '✓ no plano' : '+ ao plano'}</button>}
+                      </td>
+                    </tr>
+                  )
+                })}</tbody>
+              </table>
+            </div>
+            {dx.sugeridas.length > 0 && dx.sugeridas.some((r) => !r.principal) && (
+              <button type="button" onClick={() => set({ ishikawa: Object.fromEntries(Object.entries(ish).map(([k, l]) => [k, l.map((x) => ({ ...x, principal: dx.sugeridas.some((r) => r.catId === k && r.texto === x.texto) }))])) })}
+                className={`${b} w-fit border border-laranja text-laranja`}>Usar como principais as de maior nota ({dx.sugeridas.map((r) => r.texto).join('; ')})</button>
+            )}
+          </div>
+        )}
       </section>
 
       <section className={passo}>
@@ -198,7 +244,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
                 <select value={a.por_que ?? ''} onChange={(e) => ac(i, { por_que: e.target.value })} className={campo}>
                   <option value="">—</option>
                   {p.causa_raiz?.trim() && <option value={`Causa raiz: ${p.causa_raiz.trim()}`}>Causa raiz</option>}
-                  {causas.map((c) => <option key={c.cat + c.texto} value={`${c.cat}: ${c.texto}`}>{c.principal ? '★ ' : ''}{c.cat}: {c.texto}</option>)}
+                  {causas.map((c) => <option key={c.cat + c.texto} value={`${c.cat}: ${c.texto}`}>{c.principal ? '★ ' : ''}{c.cat}: {c.texto} (nota {c.nota})</option>)}
                 </select>
               </label>
               <label className="grid gap-1 text-xs text-suave sm:col-span-3">Onde<input value={a.onde ?? ''} onChange={(e) => ac(i, { onde: e.target.value })} placeholder="Em qual atividade ou etapa?" className={campo} /></label>
