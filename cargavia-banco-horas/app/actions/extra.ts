@@ -144,9 +144,11 @@ export type ResultadoPessoal = Retorno & { detalhe?: {
 } }
 export async function importarPessoal(base: string, inicio: string, fim: string, arquivo: string, linhas: Record<string, string>[], gravar: boolean): Promise<ResultadoPessoal> {
   const sb = await createClient()
-  const { data, error } = await sb.rpc('f_importar_pessoal', { p_base: base, p_inicio: inicio, p_fim: fim, p_arquivo: arquivo, p_linhas: linhas, p_gravar: gravar })
+  const { data, error } = base === 'ferias'
+    ? await sb.rpc('f_importar_ferias', { p_inicio: inicio, p_fim: fim, p_arquivo: arquivo, p_linhas: linhas, p_gravar: gravar })
+    : await sb.rpc('f_importar_pessoal', { p_base: base, p_inicio: inicio, p_fim: fim, p_arquivo: arquivo, p_linhas: linhas, p_gravar: gravar })
   if (error) return { erro: limpa(error.message) }
   const d = data as NonNullable<ResultadoPessoal['detalhe']>
   if (gravar) revalidatePath('/', 'layout')
-  return { ok: gravar ? `${d.ok.toLocaleString('pt-BR')} linhas publicadas na competência ${d.competencia.slice(5, 7)}/${d.competencia.slice(0, 4)}. Os indicadores já usam os dados novos.` : undefined, detalhe: d }
+  return { ok: gravar ? (base === 'ferias' ? `${d.ok.toLocaleString('pt-BR')} períodos publicados. Férias, situação no cadastro e horas previstas já foram atualizadas.` : `${d.ok.toLocaleString('pt-BR')} linhas publicadas na competência ${d.competencia.slice(5, 7)}/${d.competencia.slice(0, 4)}. Os indicadores já usam os dados novos.`) : undefined, detalhe: d }
 }

@@ -19,8 +19,9 @@ const BASES = [
   { id: 'he_folha', nome: 'Hora extra · FOPAG', d: 'Horas extras pagas na folha' },
   { id: 'he_rescisao', nome: 'Hora extra · rescisão', d: 'Banco pago nas rescisões' },
   { id: 'absenteismo', nome: 'Absenteísmo', d: 'Atestados, faltas e outras ausências' },
+  { id: 'ferias', nome: 'Férias e afastamentos', d: 'Períodos de férias, licenças e INSS' },
 ] as const
-const AUTO = [['Férias e afastamentos', 'Pela situação no cadastro'], ['Vagas em aberto', 'Automático: limite − ocupado do quadro']] as const
+const AUTO = [['Vagas em aberto', 'Automático: limite − ocupado do quadro']] as const
 
 export default async function Importacao({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams
@@ -74,6 +75,7 @@ export default async function Importacao({ searchParams }: { searchParams: Promi
                     : 'admissoes' in d ? `${d.admissoes} admissões · ${d.desligamentos} desligamentos`
                     : 'valor' in d ? `${Number(d.horas).toLocaleString('pt-BR')} h · ${Number(d.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`
                     : 'ocorrencias' in d ? `${Number(d.horas).toLocaleString('pt-BR')} h ausentes · ${d.ocorrencias} ocorrências`
+                    : 'afastamentos' in d ? `${d.ferias} férias · ${d.afastamentos} afastamentos · ${d.pessoas} pessoas`
                     : 'funcoes' in d ? `${d.funcoes} funções · limite ${d.limite} · ${d.periodos} período(s)` : '—'
                   return (
                     <tr key={h.id} className="border-t border-borda">
