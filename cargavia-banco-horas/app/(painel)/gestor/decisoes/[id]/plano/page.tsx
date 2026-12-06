@@ -31,7 +31,8 @@ export default async function PlanoRevisao({ params }: { params: Promise<{ id: s
       <div className="mt-5">
         {editavel ? (
           <PlanoProcessosForm id={d.id} inicial={d.plano_processos ?? null} pedidos={pedidos(d.descricao)} pessoas={pessoas}
-            metaSugerida={d.meta_reducao} prazo={d.prazo} hoje={hoje()} enviado={d.status === 'execucao'} />
+            metaSugerida={d.meta_reducao} prazo={d.prazo} hoje={hoje()} enviado={d.status === 'execucao'}
+            contexto={`Setor com quadro completo e banco de ${horasTxt(d.banco_inicial)} no pedido da Presidência.`} />
         ) : <p className="text-sm text-suave">Esta decisão está como “{d.status}” e o plano não pode mais ser editado.</p>}
       </div>
     </>
