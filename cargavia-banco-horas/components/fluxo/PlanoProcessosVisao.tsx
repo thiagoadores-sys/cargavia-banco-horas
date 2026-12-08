@@ -1,4 +1,4 @@
-import { CATEGORIAS_6M, ROTEIRO, diagnosticar, faixaGut, notaGut, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
+import { CATEGORIAS_6M, ROTEIRO, diagnosticar, faixaGut, faixaScore, notaGut, scoreProblema, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
 import { dataCurta } from '@/lib/fluxo'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -41,6 +41,30 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
         <p className="text-xs font-bold uppercase tracking-wider text-[#93C5FD]">Plano de revisão do gestor</p>
         <p className="text-xs text-suave">{p.enviado_em ? `Enviado em ${dataCurta(p.enviado_em.slice(0, 10))}` : 'Rascunho'}{p.atualizado_em ? ` · atualizado em ${dataCurta(p.atualizado_em.slice(0, 10))}` : ''}</p>
       </div>
+      {(() => {
+        const sc = scoreProblema(p.ishikawa), av = p.avaliacoes ?? []
+        return (
+          <div className="grid gap-2 rounded-lg border border-borda bg-superficie-2 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm">Score do problema: <strong className={`text-xl ${faixaScore(sc).cor}`}>{sc}</strong> <span className={faixaScore(sc).cor}>· {faixaScore(sc).rotulo}</span>
+                {av.length > 1 && <span className="text-xs text-suave"> · começou em {av[0].score}</span>}</p>
+              <p className="text-xs">{p.resolvido_em ? <strong className="text-bom">✔ Resolvido em {dataCurta(p.resolvido_em)}</strong> : p.proxima_avaliacao ? `Próxima reavaliação: ${dataCurta(p.proxima_avaliacao)}` : 'Reavaliação começa após o envio'}</p>
+            </div>
+            {av.length > 0 && (
+              <div className="flex items-end gap-1" role="img" aria-label={`Score nas avaliações: ${av.map((x) => x.score).join(', ')}`}>
+                {av.map((x, k) => (
+                  <div key={k} className="flex flex-1 flex-col items-center gap-0.5">
+                    <span className="text-[10px] tabular-nums">{x.score}</span>
+                    <span className={`w-full max-w-10 rounded-t ${x.score >= 50 ? 'bg-ruim' : x.score >= 25 ? 'bg-alerta' : 'bg-bom'}`} style={{ height: `${Math.max(4, x.score * 0.6)}px` }} />
+                    <span className="text-[10px] text-suave">{x.data.slice(8, 10)}/{x.data.slice(5, 7)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {av.length > 0 && <p className="text-xs text-suave">Última avaliação: {av.at(-1)!.comentario}</p>}
+          </div>
+        )
+      })()}
       <div className="grid gap-2 sm:grid-cols-4">
         {[['Andamento', `${prog.feitas} de ${prog.total} ações`], ['Horas/mês evitadas', `${prog.horas.toLocaleString('pt-BR')} h`], ['Investimento', brl(prog.custo)], ['Meta', `−${p.meta_pct}% até ${p.reavaliacao ? dataCurta(p.reavaliacao) : '—'}`]].map(([t, v]) => (
           <div key={t} className="rounded-lg bg-superficie-2 p-2"><p className="text-[11px] text-suave">{t}</p><p className="font-bold">{v}</p></div>
@@ -89,7 +113,8 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
             <thead className="text-left text-suave"><tr><th className="py-1 pr-2">O quê</th><th className="pr-2">Por quê</th><th className="pr-2">Onde</th><th className="pr-2">Quem</th><th className="pr-2">Quando</th><th className="pr-2">Como</th><th className="pr-2">Quanto</th><th className="pr-2">h/mês</th><th>Andamento</th></tr></thead>
             <tbody>{p.acoes.map((a, i) => (
               <tr key={i} className="border-t border-borda align-top">
-                <td className="py-1 pr-2 font-semibold">{a.o_que}<span className="block font-normal text-suave">{a.tipo}</span>{a.de && a.para && <span className="block font-normal">{a.de.nome} <span className="text-ruim">{Math.round(a.de.horas)} h</span> → {a.para.nome} <span className="text-bom">{Math.round(a.para.horas)} h</span></span>}</td><td className="pr-2">{a.por_que || '—'}</td><td className="pr-2">{a.onde || '—'}</td>
+                <td className="py-1 pr-2 font-semibold">{a.o_que}<span className="block font-normal text-suave">{a.tipo}</span>{a.de && (a.demandas ?? []).length > 0 ? (a.demandas ?? []).map((d, k) => <span key={k} className="block font-normal">{a.de!.nome} → {d.para?.nome ?? '—'} <span className="text-bom">{d.para ? `${Math.round(d.para.horas)} h` : ''}</span>{d.texto ? ` · ${d.texto}` : ''}{d.para && d.para.funcao !== a.de!.funcao ? <span className="text-alerta"> · com treinamento</span> : null}</span>)
+                  : a.de && a.para && <span className="block font-normal">{a.de.nome} <span className="text-ruim">{Math.round(a.de.horas)} h</span> → {a.para.nome} <span className="text-bom">{Math.round(a.para.horas)} h</span></span>}</td><td className="pr-2">{a.por_que || '—'}</td><td className="pr-2">{a.onde || '—'}</td>
                 <td className="pr-2">{a.responsavel}</td><td className="pr-2">{a.prazo ? dataCurta(a.prazo) : '—'}</td><td className="pr-2">{a.como || '—'}</td>
                 <td className="pr-2">{a.custo ? brl(a.custo) : '—'}</td><td className="pr-2">{a.horas_mes || '—'}</td>
                 <td className={a.status === 'feito' ? 'text-bom' : a.status === 'andamento' ? 'text-alerta' : 'text-suave'}>{STATUS_ACAO[a.status]}</td>

@@ -18,7 +18,7 @@ export const CATEGORIAS_6M = [
     { causa: 'Etapas manuais e repetitivas', q: 'Há copiar e colar, digitação ou conferência à mão?', acao: 'Automatizar a etapa no sistema ou com planilha modelo', tipo: 'Automatizar' },
     { causa: 'Fluxo com idas e vindas', q: 'O processo passa várias vezes pelas mesmas pessoas?', acao: 'Redesenhar o fluxo para cada etapa passar uma vez por pessoa', tipo: 'Padronizar / criar procedimento' },
     { causa: 'Prioridades mudam no meio do dia', q: 'O planejamento do dia é refeito por urgências?', acao: 'Definir janela de urgências e planejamento diário da equipe', tipo: 'Padronizar / criar procedimento' },
-    { causa: 'Tarefas fora da função', q: 'A equipe faz atividades que seriam de outra área?', acao: 'Devolver as atividades à área responsável', tipo: 'Redistribuir tarefa' },
+    { causa: 'Tarefas fora da função', q: 'A equipe faz atividades que seriam de outra área?', acao: 'Devolver as atividades à área responsável', tipo: 'Outro' },
   ] },
   { id: 'mao_obra', titulo: 'Mão de obra', guia: 'Quem faz o trabalho', perguntas: [
     { causa: 'Conhecimento concentrado, sem backup', q: 'Só uma ou duas pessoas sabem fazer as tarefas críticas?', acao: 'Treinar um backup para cada tarefa crítica', tipo: 'Treinar backup' },
@@ -68,10 +68,63 @@ export const CATEGORIAS_6M = [
     { causa: 'Prazos externos curtos (clientes, órgãos)', q: 'Clientes, bancos ou órgãos impõem prazos apertados?', acao: 'Negociar prazos ou antecipar a preparação', tipo: 'Escalonar prazos' },
     { causa: 'Mudanças frequentes de regra', q: 'Regras, legislação ou políticas mudam com frequência?', acao: 'Centralizar as mudanças e treinar a equipe a cada mudança', tipo: 'Treinar backup' },
     { causa: 'Ambiente com muito ruído ou layout ruim', q: 'O espaço físico atrapalha a concentração?', acao: 'Ajustar o layout ou criar espaço de concentração', tipo: 'Outro' },
-    { causa: 'Horário da operação diferente do administrativo', q: 'A operação roda em horários que o administrativo precisa acompanhar?', acao: 'Escalonar o horário da equipe para cobrir a operação', tipo: 'Redistribuir tarefa' },
+    { causa: 'Horário da operação diferente do administrativo', q: 'A operação roda em horários que o administrativo precisa acompanhar?', acao: 'Escalonar o horário da equipe para cobrir a operação', tipo: 'Escalonar prazos' },
   ] },
 ] as const
 export const IMPACTOS = { alto: 'Alto', medio: 'Médio', baixo: 'Baixo' } as const
+
+// Ações que costumam resolver as causas de cada categoria (somadas à ação específica de cada causa)
+export const ACOES_CATEGORIA: Record<string, { acao: string; tipo: string }[]> = {
+  metodo: [
+    { acao: 'Mapear o fluxo atual com a equipe e cortar etapas que não agregam', tipo: 'Eliminar etapa ou aprovação' },
+    { acao: 'Escrever o passo a passo da tarefa e validar com quem executa', tipo: 'Padronizar / criar procedimento' },
+    { acao: 'Planejar a semana da equipe com prioridades e prazos internos', tipo: 'Escalonar prazos' },
+  ],
+  mao_obra: [
+    { acao: 'Treinar um backup e fazer rodízio nas tarefas críticas', tipo: 'Treinar backup' },
+    { acao: 'Montar matriz de quem faz o quê e de quem cobre cada ausência', tipo: 'Padronizar / criar procedimento' },
+  ],
+  maquina: [
+    { acao: 'Listar as tarefas manuais e pedir automação à TI', tipo: 'Automatizar' },
+    { acao: 'Substituir planilhas paralelas por relatório do sistema', tipo: 'Eliminar etapa ou aprovação' },
+    { acao: 'Registrar e acompanhar com a TI as falhas e lentidões', tipo: 'Outro' },
+  ],
+  material: [
+    { acao: 'Combinar com as áreas fornecedoras data de corte e formato de envio', tipo: 'Escalonar prazos' },
+    { acao: 'Criar modelo único com campos obrigatórios para os pedidos', tipo: 'Padronizar / criar procedimento' },
+    { acao: 'Centralizar os pedidos em um único canal', tipo: 'Padronizar / criar procedimento' },
+  ],
+  medicao: [
+    { acao: 'Exigir aprovação prévia da hora extra pelo gestor', tipo: 'Padronizar / criar procedimento' },
+    { acao: 'Acompanhar o banco de horas com a equipe toda semana', tipo: 'Outro' },
+    { acao: 'Eliminar controles e conferências que ninguém usa', tipo: 'Eliminar etapa ou aprovação' },
+  ],
+  meio: [
+    { acao: 'Antecipar o que der antes dos picos e programar folgas depois', tipo: 'Escalonar prazos' },
+    { acao: 'Combinar regra e canal para urgências de outras áreas', tipo: 'Padronizar / criar procedimento' },
+    { acao: 'Criar horários de foco sem reuniões nem interrupções', tipo: 'Padronizar / criar procedimento' },
+  ],
+}
+// Causas de concentração ou distribuição de tarefas: só nelas a redistribuição de demandas é oferecida,
+// e a lista de quem assume inclui colegas de outros cargos (com treinamento)
+export const CONCENTRACAO = ['Conhecimento concentrado, sem backup', 'Distribuição desigual de tarefas', 'Tarefas fora da função', 'Ausências sem cobertura']
+export const permiteRedistribuir = (porQue: string | undefined) => CONCENTRACAO.some((c) => (porQue ?? '').endsWith(c))
+export function opcoesAcao(catId: string, causa: string) {
+  const cat = CATEGORIAS_6M.find((c) => c.id === catId)
+  const esp = (cat?.perguntas as readonly { causa: string; acao: string; tipo: string }[] | undefined)?.find((g) => g.causa === causa)
+  const conc = CONCENTRACAO.includes(causa)
+  const l = [...(esp ? [{ acao: esp.acao, tipo: esp.tipo }] : []), ...(ACOES_CATEGORIA[catId] ?? [])].filter((x) => conc || x.tipo !== 'Redistribuir tarefa')
+  if (conc && !l.some((x) => x.tipo === 'Redistribuir tarefa')) l.unshift({ acao: 'Passar parte das demandas para outras pessoas', tipo: 'Redistribuir tarefa' })
+  return l.filter((x, i) => l.findIndex((y) => y.acao === x.acao) === i)
+}
+
+// Score do problema (0 a 100): média das notas GUT das causas ÷ 125. Abaixo de 25 = controlado.
+export function scoreProblema(ish: Record<string, Causa[]> | undefined) {
+  const notas = Object.values(ish ?? {}).flat().map(notaGut)
+  return notas.length ? Math.round((notas.reduce((t, n) => t + n, 0) / notas.length / 125) * 100) : 0
+}
+export const faixaScore = (s: number) => (s >= 50 ? { rotulo: 'Crítico', cor: 'text-ruim' } : s >= 25 ? { rotulo: 'Em atenção', cor: 'text-alerta' } : { rotulo: 'Controlado', cor: 'text-bom' })
+export type Avaliacao = { data: string; score: number; banco: number | null; comentario: string; resolvido?: boolean }
 
 // Perguntas que guiam cada etapa do plano
 export const GUIAS = {
@@ -84,7 +137,7 @@ export const GUIAS = {
     'Não achou na lista? Use "outra causa" com as palavras da equipe.', 'Por fim, marque com ★ as 1 ou 2 causas que mais geram horas.'],
   porques: ['Começa pela causa de maior nota no diagnóstico (ou pela que você marcou com ★).', 'A cada resposta, pergunte de novo: "por que isso acontece?".',
     'Pare quando a resposta for algo que a equipe ou a empresa consegue mudar.', 'Teste: se resolvermos isso, o problema volta?'],
-  acoes: ['Use "+ ao plano" no diagnóstico para trazer as ações sugeridas e complete quem, quando e como.', 'Qual ação concreta elimina a causa raiz, e não só o sintoma?', 'Quem tem autonomia para executar?',
+  acoes: ['As causas aparecem da maior para a menor nota. Marque as ações que fazem sentido para o seu setor.', 'Depois complete quem faz, até quando e como.', 'Qual ação concreta elimina a causa raiz, e não só o sintoma?', 'Quem tem autonomia para executar?',
     'Até quando é realista concluir?', 'Precisa de investimento ou de outra área?', 'Quantas horas por mês essa ação deve evitar?'],
   redistribuicao: ['Escolha de quem sai a tarefa (comece pelos maiores bancos) e para quem vai (os menores bancos aparecem primeiro).', 'Quem tem menos banco e pode assumir parte das tarefas?', 'Que tarefas podem mudar de mãos sem perder qualidade?',
     'Precisa treinar? Por quanto tempo alguém acompanha?', 'Como garantir que a tarefa não volte para a mesma pessoa?'],
@@ -101,12 +154,14 @@ export type ItemDiagnostico = { id: string; verificado: boolean; problema: boole
 export type AcaoPlano = {
   o_que: string; tipo: string; responsavel: string; prazo: string; horas_mes: number; status: keyof typeof STATUS_ACAO
   por_que?: string; onde?: string; como?: string; custo?: number
-  // Redistribuição: de quem sai e quem assume (mesmo cargo)
-  de?: { id: number; nome: string; funcao: string; horas: number } | null
-  para?: { id: number; nome: string; funcao: string; horas: number } | null
+  // Redistribuição: de quem sai e, para cada demanda, quem assume
+  de?: Pessoa | null
+  para?: Pessoa | null
+  demandas?: { texto: string; para: Pessoa | null }[]
 }
 export type Redistribuicao = { de: number | null; de_nome: string; de_horas: number; para: number | null; para_nome: string; para_horas: number; tarefa: string; inicio: string; treino: boolean }
 // Matriz GUT: gravidade (impacto nas horas), urgência e tendência, de 1 a 5 cada → nota de 1 a 125
+export type Pessoa = { id: number; nome: string; funcao: string; horas: number }
 export type Causa = { texto: string; principal: boolean; impacto?: keyof typeof IMPACTOS; outra?: boolean; g?: number; u?: number; t?: number }
 export const GUT = {
   g: { rotulo: 'Gravidade', ajuda: 'Quanto essa causa gera de horas extras? 1 = quase nada · 5 = a maior parte' },
@@ -146,6 +201,7 @@ export type PlanoProcessos = {
   acoes: AcaoPlano[]; redistribuicao: string; redistribuicoes?: Redistribuicao[]; apoio: string[]; apoio_obs: string
   indicadores?: string; riscos?: string
   meta_pct: number; reavaliacao: string; enviado_em?: string | null; atualizado_em?: string | null
+  avaliacoes?: Avaliacao[]; proxima_avaliacao?: string | null; resolvido_em?: string | null; score?: number
 }
 export const ishikawaVazio = (): Record<string, Causa[]> => Object.fromEntries(CATEGORIAS_6M.map((c) => [c.id, []]))
 

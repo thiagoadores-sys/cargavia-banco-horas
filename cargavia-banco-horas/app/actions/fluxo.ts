@@ -115,3 +115,13 @@ export async function salvarPlanoProcessos(_: Retorno, f: FormData): Promise<Ret
   revalidatePath('/gestor', 'layout'); revalidatePath('/decisoes', 'layout')
   return { ok: enviar ? 'Plano enviado à Presidência. Atualize o andamento das ações por aqui.' : 'Salvo.' }
 }
+
+// Gestor: reavaliação semanal do plano de revisão (novas notas GUT, comentário, resolvido)
+export async function reavaliarPlano(id: string, ishikawa: unknown, comentario: string, resolvido: boolean): Promise<Retorno> {
+  const { erro, data: dados } = await rpc('f_decisao_reavaliar', { p_id: id, p_ishikawa: ishikawa, p_comentario: comentario, p_resolvido: resolvido })
+  if (erro) return { erro }
+  revalidatePath('/gestor', 'layout'); revalidatePath('/decisoes', 'layout')
+  const d = dados as { score: number; anterior: number | null; resolvido: boolean; proxima: string | null }
+  return { ok: d.resolvido ? `Problema marcado como resolvido (score ${d.anterior ?? '–'} → ${d.score}). A Presidência foi avisada.`
+    : `Reavaliação registrada: score ${d.anterior ?? '–'} → ${d.score}. Próxima em ${d.proxima?.split('-').reverse().join('/')}.` }
+}

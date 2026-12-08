@@ -1,7 +1,7 @@
 'use client'
-import { useActionState, useState } from 'react'
-import { salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
-import { APOIOS, CATEGORIAS_6M, GUIAS, GUT, ROTEIRO, diagnosticar, faixaGut, notaGut, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type PlanoProcessos } from '@/lib/processos'
+import { useActionState, useState, useTransition } from 'react'
+import { reavaliarPlano, salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
+import { APOIOS, CATEGORIAS_6M, CONCENTRACAO, GUIAS, GUT, ROTEIRO, diagnosticar, faixaGut, faixaScore, notaGut, opcoesAcao, permiteRedistribuir, scoreProblema, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type Pessoa, type PlanoProcessos } from '@/lib/processos'
 import { campo } from '@/lib/ui'
 
 const b = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
@@ -37,6 +37,10 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
   })
   const [nova, setNova] = useState<Record<string, string>>({})
   const [estado, acao, pend] = useActionState<Retorno, FormData>(salvarPlanoProcessos, null)
+  const [coment, setComent] = useState('')
+  const [resolvido, setResolvido] = useState(false)
+  const [resReav, setResReav] = useState<Retorno>(null)
+  const [pendReav, iniciarReav] = useTransition()
   const set = (v: Partial<PlanoProcessos>) => setP({ ...p, ...v })
   const diag = (i: number, v: Partial<PlanoProcessos['diagnostico'][number]>) => set({ diagnostico: p.diagnostico.map((d, j) => (j === i ? { ...d, ...v } : d)) })
   const ac = (i: number, v: Partial<AcaoPlano>) => set({ acoes: p.acoes.map((a, j) => (j === i ? { ...a, ...v } : a)) })
@@ -62,14 +66,67 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
   const tit = 'text-sm font-bold'
   const pr = p.problema ?? { descricao: '', onde: '', quando: '', impacto: '' }
   const rot = (m: Membro) => `${m.nome} · ${m.funcao} · ${Math.round(m.horas)} h`
-  const acaoOk = (a: AcaoPlano) => a.o_que.trim() && a.responsavel.trim() && a.prazo && (a.tipo !== 'Redistribuir tarefa' || (a.de && a.para))
+  const redOk = (a: AcaoPlano) => permiteRedistribuir(a.por_que) && !!a.de && ((a.demandas ?? []).length > 0 ? (a.demandas ?? []).every((d) => d.texto.trim() && d.para) : !!a.para)
+  const acaoOk = (a: AcaoPlano) => a.o_que.trim() && a.responsavel.trim() && a.prazo && (a.tipo !== 'Redistribuir tarefa' || redOk(a))
+  const score = scoreProblema(ish)
+  const temAcao = (cat: string, texto: string, acao: string) => p.acoes.some((a) => a.o_que === acao && a.por_que === `${cat}: ${texto}`)
+  const marcarAcao = (cat: string, texto: string, o: { acao: string; tipo: string }) => {
+    const por = `${cat}: ${texto}`
+    if (temAcao(cat, texto, o.acao)) set({ acoes: p.acoes.filter((a) => !(a.o_que === o.acao && a.por_que === por)) })
+    else set({ acoes: [...p.acoes.filter((a) => a.o_que.trim()), { ...acaoVazia(prazo), o_que: o.acao, tipo: o.tipo, por_que: por, demandas: o.tipo === 'Redistribuir tarefa' ? [{ texto: '', para: null }] : [] }] })
+  }
   const nCheck = [causas.length >= 3, (p.causa_raiz ?? '').trim(), p.acoes.length > 0 && p.acoes.every(acaoOk), p.meta_pct > 0 && p.reavaliacao].filter(Boolean).length
 
   return (
     <form action={acao} className="grid gap-4">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="plano" value={JSON.stringify(p)} />
-      {!enviado && <p className="text-xs text-suave">Pronto para enviar: <strong className={nCheck === 4 ? 'text-bom' : 'text-texto'}>{nCheck} de 4 etapas</strong> (espinha de peixe com 3 causas ou mais, causa raiz, ações e meta).</p>}
+      {enviado && (() => {
+        const av = p.avaliacoes ?? []
+        const prox = p.proxima_avaliacao ?? null
+        const atraso = prox ? Math.round((new Date(hoje + 'T12:00:00').getTime() - new Date(prox + 'T12:00:00').getTime()) / 864e5) : 0
+        const scoreAnt = av.at(-1)?.score ?? null
+        return (
+          <section className="grid gap-3 rounded-2xl border border-[#60A5FA]/50 bg-[#60A5FA]/5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#93C5FD]">Reavaliação semanal</h2>
+              {p.resolvido_em ? <span className="rounded-full bg-bom/15 px-3 py-1 text-xs font-bold text-bom">✔ Resolvido em {p.resolvido_em.split('-').reverse().join('/')}</span>
+                : prox && <span className={`rounded-full px-3 py-1 text-xs font-bold ${atraso > 0 ? 'bg-ruim/15 text-ruim' : atraso === 0 ? 'bg-alerta/15 text-alerta' : 'bg-superficie-2 text-suave'}`}>
+                  {atraso > 0 ? `Atrasada há ${atraso} dia(s)` : atraso === 0 ? 'Reavaliar hoje' : `Próxima em ${prox.split('-').reverse().join('/')}`}</span>}
+            </div>
+            <p className="text-xs text-suave">A cada 7 dias, reveja com a equipe as notas GUT das causas (no passo 1) e registre aqui. O ciclo segue até o problema ser resolvido: score abaixo de 25 ou todas as ações feitas.</p>
+            {av.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="text-left text-suave"><tr><th className="py-1 pr-2">Data</th><th className="pr-2">Score</th><th className="pr-2">Banco do setor</th><th>O que mudou</th></tr></thead>
+                  <tbody>{av.map((x, k) => (
+                    <tr key={k} className="border-t border-borda"><td className="py-1 pr-2">{x.data.split('-').reverse().join('/')}</td>
+                      <td className={`pr-2 font-bold ${faixaScore(x.score).cor}`}>{x.score}{k > 0 ? <span className="ml-1 font-normal text-suave">({x.score - av[k - 1].score >= 0 ? '+' : ''}{x.score - av[k - 1].score})</span> : null}</td>
+                      <td className="pr-2 tabular-nums">{x.banco === null ? '—' : `${Math.round(x.banco).toLocaleString('pt-BR')} h`}</td><td>{x.comentario}{x.resolvido ? ' · ✔ resolvido' : ''}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+            {!p.resolvido_em && (
+              <div className="grid gap-2">
+                <p className="text-xs">Score com as notas atuais: <strong className={`text-base ${faixaScore(score).cor}`}>{score}</strong> <span className={faixaScore(score).cor}>· {faixaScore(score).rotulo}</span>
+                  {scoreAnt !== null && <span className="text-suave"> · última avaliação {scoreAnt}</span>}</p>
+                <textarea value={coment} onChange={(e) => setComent(e.target.value)} rows={2} aria-label="O que mudou desde a última avaliação"
+                  placeholder="O que mudou desde a última avaliação? Ex.: backup treinado, fechamento antecipado em 2 dias" className={campo} />
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={resolvido} onChange={(e) => setResolvido(e.target.checked)} className="accent-[var(--cor-laranja)]" />
+                  O problema está resolvido (score abaixo de 25 ou todas as ações feitas)</label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" disabled={pendReav || !coment.trim()} onClick={() => iniciarReav(async () => { const r = await reavaliarPlano(id, p.ishikawa ?? {}, coment, resolvido); setResReav(r); if (r?.ok) { setComent(''); setResolvido(false) } })}
+                    className={`${b} bg-[#60A5FA] text-black`}>{pendReav ? 'Registrando…' : resolvido ? 'Registrar e encerrar' : 'Registrar reavaliação'}</button>
+                  {resReav?.ok && <p role="status" className="text-xs font-semibold text-bom">✔ {resReav.ok}</p>}
+                  {resReav?.erro && <p role="alert" className="text-xs text-ruim">⚠ {resReav.erro}</p>}
+                </div>
+              </div>
+            )}
+          </section>
+        )
+      })()}
+      {!enviado && <p className="text-xs text-suave">Pronto para enviar: <strong className={nCheck === 4 ? 'text-bom' : 'text-texto'}>{nCheck} de 4 etapas</strong> (espinha de peixe com 3 causas ou mais, causa raiz, ações e meta). Score do problema: <strong className={faixaScore(score).cor}>{score} · {faixaScore(score).rotulo}</strong>.</p>}
 
       <section className={passo}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -126,7 +183,11 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
         <p className="text-[11px] text-suave">Nota GUT = gravidade × urgência × tendência (1 a 125). {(Object.values(GUT)).map((x) => `${x.rotulo}: ${x.ajuda}`).join(' · ')}</p>
         {dx.ranking.length > 0 && (
           <div className="grid gap-3 rounded-xl border border-[#60A5FA]/40 bg-[#60A5FA]/5 p-3" aria-live="polite">
-            <p className="text-sm font-bold text-[#93C5FD]">Diagnóstico automático</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-[#93C5FD]">Diagnóstico automático</p>
+              <p className="text-xs">Score do problema: <strong className={`text-lg ${faixaScore(score).cor}`}>{score}</strong> <span className={faixaScore(score).cor}>· {faixaScore(score).rotulo}</span>
+                <span className="block text-[11px] text-suave">média das notas GUT ÷ 125 · abaixo de 25 = controlado</span></p>
+            </div>
             <p className="text-xs">{dx.texto}</p>
             <div className="grid gap-1">
               <p className="text-[11px] font-semibold text-suave">Onde o problema se concentra</p>
@@ -140,20 +201,14 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
-                <thead className="text-left text-suave"><tr><th className="py-1 pr-2">#</th><th className="pr-2">Causa</th><th className="pr-2">Nota</th><th className="pr-2">Prioridade</th><th className="pr-2">Ação sugerida</th><th /></tr></thead>
+                <thead className="text-left text-suave"><tr><th className="py-1 pr-2">#</th><th className="pr-2">Causa</th><th className="pr-2">Nota</th><th>Prioridade</th></tr></thead>
                 <tbody>{dx.ranking.map((r, i) => {
-                  const noPlano = p.acoes.some((a) => a.por_que === `${r.cat}: ${r.texto}`)
                   return (
                     <tr key={r.cat + r.texto} className={`border-t border-borda align-top ${dx.pareto.includes(r) ? '' : 'opacity-70'}`}>
                       <td className="py-1 pr-2">{i + 1}</td>
                       <td className="pr-2">{r.principal ? '★ ' : ''}{r.texto}<span className="block text-suave">{r.cat}{dx.pareto.includes(r) ? ' · Pareto 80%' : ''}</span></td>
                       <td className="pr-2 font-bold tabular-nums">{r.nota}</td>
-                      <td className={`pr-2 font-semibold ${faixaGut(r.nota).cor}`}>{faixaGut(r.nota).rotulo}</td>
-                      <td className="pr-2">{r.acao ?? '—'}</td>
-                      <td className="whitespace-nowrap">
-                        {r.acao && <button type="button" disabled={noPlano} onClick={() => set({ acoes: [...p.acoes.filter((a) => a.o_que.trim()), { ...acaoVazia(prazo), o_que: r.acao!, tipo: r.tipo ?? TIPOS_ACAO[0], por_que: `${r.cat}: ${r.texto}` }] })}
-                          className={`rounded border px-2 py-0.5 ${noPlano ? 'border-bom/40 text-bom' : 'border-borda text-laranja hover:border-laranja'}`}>{noPlano ? '✓ no plano' : '+ ao plano'}</button>}
-                      </td>
+                      <td className={`font-semibold ${faixaGut(r.nota).cor}`}>{faixaGut(r.nota).rotulo}</td>
                     </tr>
                   )
                 })}</tbody>
@@ -190,13 +245,29 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
           {enviado && <span className="text-xs font-semibold text-suave">{prog.feitas} de {prog.total} feitas</span>}
         </div>
         <Guia itens={GUIAS.acoes} />
+        {dx.ranking.length === 0 ? <p className="text-xs text-alerta">Marque as causas na espinha de peixe para ver as ações sugeridas.</p> : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {dx.ranking.map((r) => (
+              <fieldset key={r.cat + r.texto} className={`grid content-start gap-1 rounded-xl border p-3 ${r.principal || r === dx.ranking[0] ? 'border-laranja/50' : 'border-borda'} bg-superficie-2`}>
+                <legend className="px-1 text-xs font-semibold">{r.texto} <span className={`font-normal ${faixaGut(r.nota).cor}`}>· nota {r.nota}</span> <span className="font-normal text-suave">· {r.cat}</span></legend>
+                {opcoesAcao(r.catId, r.texto).map((o) => (
+                  <label key={o.acao} className="flex items-start gap-2 rounded px-1 py-1 text-xs hover:bg-superficie">
+                    <input type="checkbox" checked={temAcao(r.cat, r.texto, o.acao)} onChange={() => marcarAcao(r.cat, r.texto, o)} className="mt-0.5 accent-[var(--cor-laranja)]" />
+                    <span>{o.acao} <span className="text-suave">· {o.tipo}</span></span>
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
+        )}
+        <p className="text-xs font-semibold text-suave">Ações escolhidas: complete quem, quando e como ({p.acoes.filter((a) => a.o_que.trim()).length})</p>
         <div className="grid gap-3">
           {p.acoes.map((a, i) => (
             <fieldset key={i} className="grid gap-2 rounded-xl border border-borda bg-superficie-2 p-3 sm:grid-cols-6">
               <legend className="px-1 text-xs font-semibold text-suave">Ação {i + 1}</legend>
               <label className="grid gap-1 text-xs text-suave sm:col-span-4">O quê *<input value={a.o_que} onChange={(e) => ac(i, { o_que: e.target.value })} placeholder="Qual ação concreta elimina a causa? Ex.: treinar um backup na conciliação" className={campo} /></label>
               <label className="grid gap-1 text-xs text-suave sm:col-span-2">Tipo
-                <select value={a.tipo} onChange={(e) => ac(i, { tipo: e.target.value })} className={campo}>{TIPOS_ACAO.map((t) => <option key={t}>{t}</option>)}</select>
+                <select value={a.tipo} onChange={(e) => ac(i, { tipo: e.target.value })} className={campo}>{TIPOS_ACAO.filter((t) => t !== 'Redistribuir tarefa' || permiteRedistribuir(a.por_que) || a.tipo === t).map((t) => <option key={t}>{t}</option>)}</select>
               </label>
               <label className="grid gap-1 text-xs text-suave sm:col-span-3">Por quê (causa que ataca)
                 <select value={a.por_que ?? ''} onChange={(e) => ac(i, { por_que: e.target.value })} className={campo}>
@@ -205,26 +276,46 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
                   {causas.map((c) => <option key={c.cat + c.texto} value={`${c.cat}: ${c.texto}`}>{c.principal ? '★ ' : ''}{c.cat}: {c.texto} (nota {c.nota})</option>)}
                 </select>
               </label>
-              {a.tipo === 'Redistribuir tarefa' && (() => {
+              {a.tipo === 'Redistribuir tarefa' && !permiteRedistribuir(a.por_que) && (
+                <p className="text-xs text-alerta sm:col-span-6">A redistribuição de demandas vale só para causas de concentração ou distribuição de tarefas. Ligue esta ação a uma dessas causas no “Por quê” ou escolha outro tipo.</p>
+              )}
+              {a.tipo === 'Redistribuir tarefa' && permiteRedistribuir(a.por_que) && (() => {
                 const deM = a.de ? equipe.find((m) => m.id === a.de!.id) : undefined
-                const mesmos = deM ? equipe.filter((m) => m.id !== deM.id && m.funcao.trim().toLowerCase() === deM.funcao.trim().toLowerCase()).sort((x, y) => x.horas - y.horas) : []
-                const pick = (m?: Membro) => (m ? { id: m.id, nome: m.nome, funcao: m.funcao, horas: m.horas } : null)
+                const mesmo = (m: Membro) => !!deM && m.funcao.trim().toLowerCase() === deM.funcao.trim().toLowerCase()
+                const destinos = deM ? equipe.filter((m) => m.id !== deM.id && true).sort((x, y) => Number(mesmo(y)) - Number(mesmo(x)) || x.horas - y.horas) : []
+                const pick = (m?: Membro): Pessoa | null => (m ? { id: m.id, nome: m.nome, funcao: m.funcao, horas: m.horas } : null)
+                const dem = a.demandas ?? [{ texto: '', para: a.para ?? null }]
+                const setDem = (l: typeof dem) => ac(i, { demandas: l })
                 return (
-                  <div className="grid gap-2 rounded-lg border border-laranja/40 bg-laranja/5 p-2 sm:col-span-6 sm:grid-cols-2">
-                    <label className="grid gap-1 text-xs text-suave">De quem sai a tarefa * (maiores bancos primeiro)
-                      <select value={a.de?.id ?? ''} onChange={(e) => ac(i, { de: pick(equipe.find((m) => m.id === Number(e.target.value))), para: null })} className={campo}>
+                  <div className="grid gap-2 rounded-lg border border-laranja/40 bg-laranja/5 p-2 sm:col-span-6">
+                    <label className="grid gap-1 text-xs text-suave">De quem saem as demandas * (maiores bancos primeiro)
+                      <select value={a.de?.id ?? ''} onChange={(e) => ac(i, { de: pick(equipe.find((m) => m.id === Number(e.target.value))), demandas: dem.map((d) => ({ ...d, para: null })) })} className={campo}>
                         <option value="">Escolha a pessoa</option>
                         {equipe.map((m) => <option key={m.id} value={m.id}>{rot(m)}</option>)}
                       </select>
                     </label>
-                    <label className="grid gap-1 text-xs text-suave">Quem assume * (mesmo cargo, menores bancos primeiro)
-                      <select value={a.para?.id ?? ''} disabled={!deM || mesmos.length === 0} onChange={(e) => ac(i, { para: pick(mesmos.find((m) => m.id === Number(e.target.value))) })} className={campo}>
-                        <option value="">{!deM ? 'Escolha primeiro de quem sai' : mesmos.length ? `Escolha entre ${mesmos.length} colega(s) de ${deM.funcao}` : 'Ninguém mais com esse cargo no setor'}</option>
-                        {mesmos.map((m) => <option key={m.id} value={m.id}>{rot(m)}</option>)}
-                      </select>
-                    </label>
-                    {a.de && a.para && <p className="text-xs sm:col-span-2"><strong>{a.de.nome}</strong> <span className="text-ruim">{Math.round(a.de.horas)} h</span> → <strong>{a.para.nome}</strong> <span className="text-bom">{Math.round(a.para.horas)} h</span> · {a.de.funcao}</p>}
-                    {deM && mesmos.length === 0 && <p className="text-xs text-alerta sm:col-span-2">Não há outra pessoa com o cargo {deM.funcao} no setor: considere treinar alguém de outro cargo (tipo "Treinar backup").</p>}
+                    {deM && (
+                      <>
+                        <p className="text-xs text-suave">Quais demandas passam e para quem? Primeiro os colegas do mesmo cargo com menos banco; depois os de outros cargos, que assumem com treinamento.</p>
+                        <ul className="grid gap-2">
+                          {dem.map((d, k) => (
+                            <li key={k} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                              <input value={d.texto} onChange={(e) => setDem(dem.map((x, j) => (j === k ? { ...x, texto: e.target.value } : x)))} aria-label={`Demanda ${k + 1}`} placeholder="Qual demanda? Ex.: conciliação de fornecedores" className={campo} />
+                              <select value={d.para?.id ?? ''} onChange={(e) => setDem(dem.map((x, j) => (j === k ? { ...x, para: pick(destinos.find((m) => m.id === Number(e.target.value))) } : x)))} aria-label={`Quem assume a demanda ${k + 1}`} className={campo}>
+                                <option value="">{destinos.length ? 'Quem assume?' : 'Ninguém disponível'}</option>
+                                {destinos.map((m) => <option key={m.id} value={m.id}>{rot(m)}{mesmo(m) ? ' · mesmo cargo' : ' · outro cargo, com treinamento'}</option>)}
+                              </select>
+                              {dem.length > 1 ? <button type="button" onClick={() => setDem(dem.filter((_, j) => j !== k))} aria-label="Remover demanda" className="px-2 text-xs text-ruim">✕</button> : <span />}
+                            </li>
+                          ))}
+                        </ul>
+                        <button type="button" onClick={() => setDem([...dem, { texto: '', para: null }])} className="w-fit rounded border border-borda px-2 py-1 text-xs hover:border-laranja">+ Outra demanda</button>
+                        {dem.some((d) => d.para) && (
+                          <p className="text-xs">{dem.filter((d) => d.para).map((d, k) => <span key={k} className="mr-3 inline-block"><strong>{deM.nome}</strong> → <strong>{d.para!.nome}</strong> <span className="text-bom">{Math.round(d.para!.horas)} h</span>{d.texto ? ` · ${d.texto}` : ''}{d.para!.funcao !== deM.funcao ? <span className="text-alerta"> · com treinamento</span> : null}</span>)}</p>
+                        )}
+                        {destinos.length === 0 && <p className="text-xs text-alerta">Não há outra pessoa no setor para assumir. Use a ação “Treinar backup”.</p>}
+                      </>
+                    )}
                   </div>
                 )
               })()}

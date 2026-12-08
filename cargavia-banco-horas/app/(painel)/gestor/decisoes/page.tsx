@@ -33,6 +33,14 @@ export default async function DecisoesGestor({ searchParams }: { searchParams: P
                 {d.status === 'aguardando' ? (d.plano_processos ? 'Continuar o plano de revisão →' : 'Montar o plano de revisão →') : `Atualizar andamento do plano (${progresso(d.plano_processos).feitas} de ${progresso(d.plano_processos).total}) →`}
               </Link>
             )}
+            {d.tipo === 'processos' && d.status === 'execucao' && d.plano_processos && (
+              <p className="mt-2 text-xs">
+                Score {d.plano_processos.score ?? '—'} ·{' '}
+                {d.plano_processos.resolvido_em ? <strong className="text-bom">resolvido</strong>
+                  : d.plano_processos.proxima_avaliacao && d.plano_processos.proxima_avaliacao < hoje() ? <strong className="text-ruim">reavaliação atrasada desde {dataCurta(d.plano_processos.proxima_avaliacao)}</strong>
+                  : d.plano_processos.proxima_avaliacao ? <span className="text-suave">próxima reavaliação {dataCurta(d.plano_processos.proxima_avaliacao)}</span> : null}
+              </p>
+            )}
             {d.status === 'aguardando' && <RespostaDecisao id={d.id} hoje={hoje()} semAceitar={d.tipo === 'processos'} />}
             {d.status === 'justificar' && (
               <Link href={`/gestor/decisoes/${d.id}/justificar`} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-ruim px-4 text-sm font-bold text-black">
