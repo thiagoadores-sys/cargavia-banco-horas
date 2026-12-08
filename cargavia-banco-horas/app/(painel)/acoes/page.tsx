@@ -21,8 +21,9 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
   const { supabase, perfil } = await exigir(['gestor', 'mestre', 'diretor', 'consultor', 'rh'])
   const hj = hoje()
   const decisoes = (await carregarDecisoes(supabase)).filter((d) => d.tipo === 'processos' && d.plano_processos && !['cancelada'].includes(d.status))
+  // Só o gestor responsável pelo setor responde; os demais perfis apenas visualizam
   const podeResponder = (setor: number, status: string) => ['aguardando', 'execucao'].includes(status)
-    && (perfil.papel === 'mestre' || perfil.papel === 'rh' || (perfil.papel === 'gestor' && (perfil.setor_ids ?? []).includes(setor)))
+    && perfil.papel === 'gestor' && (perfil.setor_ids ?? []).includes(setor)
   const situacao = (a: AcaoPlano) => (!acaoCompleta(a) ? 'pendente' : a.status !== 'feito' && a.prazo < hj ? 'atrasada' : a.status)
   const todas = decisoes.flatMap((d) => d.plano_processos!.acoes.map((a, i) => ({ d, a, i, sit: situacao(a) })).filter((x) => x.a.o_que.trim()))
   const conta = (f: string) => todas.filter((x) => casa(x.sit, f)).length
@@ -45,7 +46,7 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
   return (
     <>
       <Cabecalho kicker="Ação · planos de revisão" titulo="Ações dos planos"
-        sub={perfil.papel === 'gestor' ? 'Tudo o que você se comprometeu a fazer. Responda as pendentes e atualize o andamento por aqui.' : 'Andamento de todas as ações dos planos de revisão de processos, com o que está pendente ou atrasado.'} />
+        sub={perfil.papel === 'gestor' ? 'Tudo o que você se comprometeu a fazer. Responda as pendentes e atualize o andamento por aqui.' : 'Somente visualização: andamento de todas as ações dos planos de revisão, com o que está pendente ou atrasado. Quem responde é o gestor responsável pelo setor.'} />
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {FILTROS.map((f) => (
           <Link key={f.id} href={q({ filtro: f.id })} aria-current={f.id === filtro ? 'page' : undefined}

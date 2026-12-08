@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { PlanoProcessosForm } from '@/components/fluxo/PlanoProcessosForm'
 import { dataCurta, hoje, horasTxt } from '@/lib/fluxo'
 import { carregarDecisoes } from '@/lib/decisoes'
@@ -11,9 +11,11 @@ export const metadata: Metadata = { title: 'Plano de revisão de processos' }
 
 export default async function PlanoRevisao({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { supabase } = await exigir(['gestor', 'mestre', 'rh'])
+  const { supabase, perfil } = await exigir(['gestor', 'mestre', 'diretor', 'consultor', 'rh'])
   const [d] = await carregarDecisoes(supabase, { id })
   if (!d || d.tipo !== 'processos') notFound()
+  // Só o gestor responsável preenche; os outros perfis vão para o relatório (somente leitura)
+  if (perfil.papel !== 'gestor' || !(perfil.setor_ids ?? []).includes(d.setor_id)) redirect(d.plano_processos ? `/plano-revisao/${d.id}` : `/decisoes/${d.id}`)
   const { data: sem } = await supabase.rpc('semana_atual')
   const { data: top } = await supabase.rpc('f_topo_setores', { p_semana: sem, p_setores: [d.setor_id] })
   const pessoas = ((top ?? []) as { nome: string; funcao: string; horas: number }[]).slice(0, 6).map((x) => ({ ...x, horas: Number(x.horas) }))
