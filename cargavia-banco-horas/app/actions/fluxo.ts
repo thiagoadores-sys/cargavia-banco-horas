@@ -113,7 +113,7 @@ export async function salvarPlanoProcessos(_: Retorno, f: FormData): Promise<Ret
   const { erro } = await rpc('f_decisao_plano', { p_id: s(f, 'id'), p_plano: plano, p_enviar: enviar })
   if (erro) return { erro }
   revalidatePath('/gestor', 'layout'); revalidatePath('/decisoes', 'layout')
-  return { ok: enviar ? 'Plano enviado à Presidência. Atualize o andamento das ações por aqui.' : 'Salvo.' }
+  return { ok: enviar ? 'Plano enviado à Presidência. O relatório do plano já está disponível (botão no topo). Atualize o andamento das ações por aqui.' : 'Salvo.' }
 }
 
 // Gestor: reavaliação semanal do plano de revisão (novas notas GUT, comentário, resolvido)

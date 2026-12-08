@@ -33,6 +33,9 @@ export default async function DecisoesGestor({ searchParams }: { searchParams: P
                 {d.status === 'aguardando' ? (d.plano_processos ? 'Continuar o plano de revisão →' : 'Montar o plano de revisão →') : `Atualizar andamento do plano (${progresso(d.plano_processos).feitas} de ${progresso(d.plano_processos).total}) →`}
               </Link>
             )}
+            {d.tipo === 'processos' && d.plano_processos && (
+              <Link href={`/plano-revisao/${d.id}`} className="ml-2 mt-3 inline-flex min-h-10 items-center rounded-lg border border-[#60A5FA] px-4 text-sm font-semibold text-[#93C5FD]">Relatório do plano</Link>
+            )}
             {d.tipo === 'processos' && d.status === 'execucao' && d.plano_processos && (
               <p className="mt-2 text-xs">
                 Score {d.plano_processos.score ?? '—'} ·{' '}

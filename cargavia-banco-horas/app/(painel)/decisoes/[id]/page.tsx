@@ -59,6 +59,7 @@ export default async function DecisaoDetalhe({ params, searchParams }: { params:
               {d.nova_data && <p className="mt-1"><strong>Data proposta:</strong> {dataCurta(d.nova_data)}</p>}
             </div>
           )}
+          {d.tipo === 'processos' && d.plano_processos && <p className="mt-4"><Link href={`/plano-revisao/${d.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-laranja px-4 text-sm font-semibold text-laranja">Abrir relatório do plano (imprimir / PDF)</Link></p>}
           {d.tipo === 'processos' && (d.plano_processos ? <PlanoProcessosVisao p={d.plano_processos} /> : (
             <p className="mt-5 rounded-xl border border-borda p-4 text-sm text-suave">O gestor ainda não enviou o plano de revisão. Ele recebe um roteiro de diagnóstico, monta as ações com responsável e prazo e o plano aparece aqui.</p>
           ))}

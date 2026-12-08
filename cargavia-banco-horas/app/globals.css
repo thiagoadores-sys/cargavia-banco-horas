@@ -63,4 +63,8 @@ body {
   main { padding: 0 !important; }
   .folha { break-inside: avoid; border: 1px solid #ddd !important; background: #fff !important; color: #111 !important; }
   .folha * { color: #111 !important; }
+  .folha { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .folha .bg-superficie, .folha .bg-superficie-2, .folha .bg-fundo { background: #f4f4f5 !important; }
+  .folha [class*="bg-[#60A5FA]/5"], .folha [class*="bg-laranja/"] { background: #fff7ed !important; }
+  .folha section, .folha table, .folha [role="figure"] { break-inside: avoid; }
 }
