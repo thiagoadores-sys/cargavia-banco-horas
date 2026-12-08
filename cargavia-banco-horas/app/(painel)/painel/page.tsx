@@ -72,7 +72,7 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Relógio da meta · {unidadeNome} · semana {semAtual.rotulo}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">{titulo}</h1>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl tracking-tight">{titulo}</h1>
           <p className="mt-1 text-sm text-suave">Meta de {fmtCompetencia(r.competencia)}: reduzir {fmtPct(r.meta_reducao)} sobre o fechamento do mês anterior · {fmtInt(r.colaboradores)} pessoas</p>
         </div>
         {barra}
@@ -103,14 +103,14 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
         </section>
 
         <div className="grid content-start gap-4">
-          <section aria-label="Banco no início do período" className={`${card} p-5`}>
+          <section aria-label="Banco no início do período" className={`${card} p-4 sm:p-5`}>
             <p className="text-xs font-semibold uppercase tracking-wider text-suave">Banco no início do período</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums">{fmtHoras(r.horas_base)} h</p>
+            <p className="mt-1 text-2xl font-bold sm:text-3xl tabular-nums">{fmtHoras(r.horas_base)} h</p>
             <p className="text-xs text-suave">fechamento do mês anterior · {fmtMoeda(r.valor_base)}</p>
           </section>
           <section aria-label="Banco atual" className="rounded-2xl border border-laranja bg-superficie p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-suave">Banco atual · semana {semAtual.rotulo}</p>
-            <p className="mt-1 text-3xl font-bold tabular-nums">{fmtHoras(r.horas)} h</p>
+            <p className="mt-1 text-2xl font-bold sm:text-3xl tabular-nums">{fmtHoras(r.horas)} h</p>
             <p className={`text-sm font-bold ${r.horas > r.horas_ant ? 'text-ruim' : 'text-bom'}`}>
               {r.horas > r.horas_ant ? '▲ +' : '▼ −'}{fmtHoras(Math.abs(r.horas - r.horas_ant))} h na semana
             </p>
@@ -125,14 +125,14 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
       <Simulador horas={r.horas} alvo={ritmo.alvo} top100={r.top100_horas} crescimento={crescimento}
         semanasRestantes={r.semanas_restantes} valorHora={r.horas ? r.valor / r.horas : 0} mes={nomeMes} />
 
-      <section aria-labelledby="t-sim-comp" className={`${card} p-6`}>
+      <section aria-labelledby="t-sim-comp" className={`${card} p-4 sm:p-6`}>
         <h2 id="t-sim-comp" className="text-lg font-bold">Simulador de compensação</h2>
         <p className="mb-4 text-sm text-suave">E se todos com saldo até um limite de horas folgassem até zerar o banco? Veja o impacto na meta, no passivo e na equipe, cenário a cenário.</p>
         <SimuladorCompensacao dados={(dist ?? { setores: [], pessoas: [], total_pessoas: 0 }) as { setores: string[]; pessoas: [number, number, number][]; total_pessoas: number }}
           horas={r.horas} alvo={ritmo.alvo} mes={nomeMes} />
       </section>
 
-      <section aria-labelledby="t-cap" className={`${card} p-6`}>
+      <section aria-labelledby="t-cap" className={`${card} p-4 sm:p-6`}>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Capacidade da semana · {unidadeNome}</p>
         <h2 id="t-cap" className="mt-1 text-xl font-bold">Capacidade efetiva de {fmtPct(efetiva)}: {fmtInt(r.ferias + vagas)} posições sem gente trabalhando</h2>
         <p className="mt-1 text-sm text-suave">Férias e vagas abertas explicam parte da alta do banco: quem fica cobre quem falta.</p>
@@ -155,7 +155,7 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
         </div>
       </section>
 
-      <section aria-labelledby="t-calor" className={`${card} p-6`}>
+      <section aria-labelledby="t-calor" className={`${card} p-4 sm:p-6`}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div><h2 id="t-calor" className="text-lg font-bold">Mapa de calor · variação semanal por unidade</h2>
             <p className="text-xs text-suave">Clique num quadrado: o painel inteiro muda para aquela unidade e semana. Verde caiu, vermelho subiu.</p></div>

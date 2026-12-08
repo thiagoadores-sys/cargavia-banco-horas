@@ -35,7 +35,7 @@ export function FilterBar({ semanas, unidades, diretorias, setores, valores, ocu
   const nomeUnidade = (id: number) => unidades.find((u) => u.id === id)?.nome ?? ''
 
   return (
-    <div className="flex flex-wrap items-end gap-3" aria-busy={pendente}>
+    <div className="grid w-full grid-cols-2 items-end gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-3" aria-busy={pendente}>
       {!ocultarSemana && (
         <label className="grid gap-1 text-xs text-suave">
           Semana
@@ -67,7 +67,7 @@ export function FilterBar({ semanas, unidades, diretorias, setores, valores, ocu
       </label>
       <label className="grid gap-1 text-xs text-suave">
         Setor
-        <select className={`${select} max-w-64`} value={valores.setor ?? ''} onChange={(e) => mudar('setor', e.target.value)}>
+        <select className={`${select} sm:max-w-64`} value={valores.setor ?? ''} onChange={(e) => mudar('setor', e.target.value)}>
           <option value="">Todos</option>
           {setoresFiltrados.map((s) => (
             <option key={s.id} value={s.id}>{s.nome}{valores.unidade ? '' : ` · ${nomeUnidade(s.unidade_id)}`}</option>

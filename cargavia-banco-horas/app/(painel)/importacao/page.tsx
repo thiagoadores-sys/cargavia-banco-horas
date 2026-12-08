@@ -55,13 +55,13 @@ export default async function Importacao({ searchParams }: { searchParams: Promi
           </div>
         ))}
       </nav>
-      <section className={`${card} mb-6 p-5`}>
+      <section className={`${card} mb-6 p-4 sm:p-5`}>
         <h2 className="mb-3 font-semibold">Importar · {base === 'banco' ? 'Banco de horas' : BASES_PESSOAL[base].titulo}</h2>
         {base === 'banco'
           ? <Importador base={(bh ?? []).map((b: { matricula: string; nome: string; horas: number | null }) => ({ ...b, horas: b.horas === null ? null : Number(b.horas) }))} periodos={periodos} hoje={hoje} />
           : <ImportadorPessoal key={base} base={base} inicio={hoje.slice(0, 8) + '01'} fim={hoje} hoje={hoje} />}
       </section>
-      <section className={`${card} p-5`}>
+      <section className={`${card} p-4 sm:p-5`}>
         <h2 className="mb-3 font-semibold">Histórico de importações</h2>
         {(hist ?? []).length === 0 ? <p className="text-sm text-suave">Nenhuma importação ainda.</p> : (
           <div className="overflow-x-auto">

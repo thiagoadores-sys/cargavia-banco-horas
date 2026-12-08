@@ -37,7 +37,7 @@ export default async function Custos() {
         <Kpi titulo="Horas no banco" valor={`${Math.round(Number(c.horas)).toLocaleString('pt-BR')} h`} />
       </div>
 
-      <section className={`${card} mb-6 p-5`}>
+      <section className={`${card} mb-6 p-4 sm:p-5`}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Regra aplicada em cada convenção</h2>
           {edita && <Link href="/regras" className="text-sm font-semibold text-laranja underline">Alterar na Parametrização</Link>}
@@ -65,7 +65,7 @@ export default async function Custos() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {c.convencoes.map((v) => (
-          <section key={v.id} className={`${card} p-5`}>
+          <section key={v.id} className={`${card} p-4 sm:p-5`}>
             <h2 className="font-semibold">A conta de 1 hora · {v.nome}</h2>
             <p className="mb-3 text-xs text-suave">Média ponderada pelas horas de quem está nesta convenção ({v.pessoas.toLocaleString('pt-BR')} pessoas). Domingos e feriados entram com o adicional próprio.</p>
             <ol className="grid gap-2 text-sm">

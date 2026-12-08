@@ -40,7 +40,7 @@ export default async function DecisaoDetalhe({ params, searchParams }: { params:
       <Link href="/decisoes" className="text-sm text-suave hover:text-texto">← Plano de ação</Link>
       <div className="mt-3 mb-4"><Aviso erro={sp.erro} ok={sp.ok === 'criada' ? 'Decisão criada e enviada ao gestor por notificação.' : sp.ok ? 'Feito.' : sp.medidas ? `Medida com a base mais recente.` : undefined} /></div>
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <section className={`${card} p-6`}>
+        <section className={`${card} p-4 sm:p-6`}>
           <div className="flex flex-wrap items-center gap-3"><span className="text-xs font-bold uppercase tracking-widest text-laranja">{TIPOS[d.tipo]}</span><StatusTxt status={d.status} /><Selo resultado={d.medicao?.resultado} externo={d.medicao?.externo_aceito} /></div>
           <h1 className="mt-2 text-2xl font-bold">{d.titulo}</h1>
           <p className="mt-1 text-sm text-suave">{d.setor} · gestor: {d.gestor} · prazo {dataCurta(d.prazo)} · enviada por {d.criador}</p>
@@ -85,7 +85,7 @@ export default async function DecisaoDetalhe({ params, searchParams }: { params:
           )}
         </section>
         <div className="grid content-start gap-5">
-          <section className={`${card} p-5`}>
+          <section className={`${card} p-4 sm:p-5`}>
             <h2 className="mb-3 font-semibold">Linha do tempo</h2>
             <ol className="grid gap-3">
               {eventos.map((e, i) => (
@@ -96,7 +96,7 @@ export default async function DecisaoDetalhe({ params, searchParams }: { params:
               ))}
             </ol>
           </section>
-          <section className={`${card} p-5`}>
+          <section className={`${card} p-4 sm:p-5`}>
             <h2 className="mb-3 font-semibold">Pessoas da decisão</h2>
             {(pessoas ?? []).length === 0 ? <p className="text-sm text-suave">O setor inteiro.</p> : (
               <ul className="grid gap-1 text-sm">{(pessoas ?? []).map((p) => <li key={p.id}>{p.nome} <span className="text-xs text-suave">· {p.funcao}</span></li>)}</ul>

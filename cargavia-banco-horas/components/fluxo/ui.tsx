@@ -24,7 +24,7 @@ export function Cabecalho({ kicker, titulo, sub, acoes }: { kicker: string; titu
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">{kicker}</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{titulo}</h1>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl tracking-tight">{titulo}</h1>
         {sub && <p className="mt-1 text-sm text-suave">{sub}</p>}
       </div>
       {acoes}

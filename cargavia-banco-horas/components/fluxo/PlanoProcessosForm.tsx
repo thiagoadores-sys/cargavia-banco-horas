@@ -367,12 +367,15 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
           <button name="enviar" value="0" disabled={pend} className={`${b} bg-laranja text-black`}>{pend ? 'Salvando…' : 'Atualizar andamento'}</button>
         ) : (
           <>
-            <button name="enviar" value="1" disabled={pend} className={`${b} bg-laranja text-black`}>{pend ? 'Enviando…' : 'Enviar plano à Presidência'}</button>
+            <button name="enviar" value="1" disabled={pend || nCheck < regras.length} aria-describedby="faltam-envio" className={`${b} bg-laranja text-black`}>{pend ? 'Enviando…' : 'Enviar plano à Presidência'}</button>
             <button name="enviar" value="0" disabled={pend} className={`${b} border border-borda hover:border-laranja`}>Salvar rascunho</button>
           </>
         )}
         {estado?.ok && <p role="status" className="text-sm font-semibold text-bom">✔ {estado.ok}</p>}
         {estado?.erro && <p role="alert" className="text-sm text-ruim">⚠ {estado.erro}</p>}
+        {!enviado && nCheck < regras.length && (
+          <p id="faltam-envio" className="w-full text-xs text-alerta">Para enviar, falta: {regras.filter((r) => !r.ok).map((r) => r.txt).join(' · ')}.</p>
+        )}
       </div>
     </form>
   )

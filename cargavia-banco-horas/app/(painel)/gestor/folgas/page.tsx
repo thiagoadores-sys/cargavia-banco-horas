@@ -61,7 +61,7 @@ export default async function FolgasGestor({ searchParams }: { searchParams: Pro
       )}
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className={`${card} p-5`}>
+        <section className={`${card} p-4 sm:p-5`}>
           <h2 className="mb-3 font-semibold">Programadas · {horasTxt(futuras.reduce((a, f) => a + Number(f.horas), 0))}</h2>
           <ul className="grid gap-2 text-sm">
             {futuras.length === 0 && <li className="text-suave">Nenhuma folga futura.</li>}
@@ -74,7 +74,7 @@ export default async function FolgasGestor({ searchParams }: { searchParams: Pro
             ))}
           </ul>
         </section>
-        <section className={`${card} p-5`}>
+        <section className={`${card} p-4 sm:p-5`}>
           <h2 className="mb-3 font-semibold">Conferidas com o banco</h2>
           <ul className="grid gap-2 text-sm">
             {conferidas.length === 0 && <li className="text-suave">Nada conferido ainda.</li>}

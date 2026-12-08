@@ -97,7 +97,7 @@ function Sinal({ h }: { h: number }) {
 function TabelaGrupo({ itens, total, totalValor }: { itens: { chave: string; diff: number; diffValor: number }[]; total: number; totalValor: number }) {
   if (!itens.length) return <Vazio texto="Nenhum item neste recorte." />
   return (
-    <table className="w-full text-sm tabular-nums">
+    <div className="overflow-x-auto"><table className="w-full text-sm tabular-nums">
       <thead className="text-left text-xs uppercase text-suave">
         <tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Item</th><th className="py-2 pr-2 text-right">Horas</th><th className="py-2 text-right">R$</th></tr>
       </thead>
@@ -116,7 +116,7 @@ function TabelaGrupo({ itens, total, totalValor }: { itens: { chave: string; dif
           <td /><td className="py-2">Total</td><td className="py-2 text-right"><Sinal h={total} /></td><td className="py-2 text-right">{fmtMoeda(Math.abs(totalValor))}</td>
         </tr>
       </tfoot>
-    </table>
+    </table></div>
   )
 }
 
@@ -154,7 +154,7 @@ function TabelaPessoas({ itens, posicao }: { itens: TopMov[]; posicao: 'pos' | '
 function TabelaVar({ itens }: { itens: { colaborador_id: number; nome: string; unidade: string; setor: string; diff_horas: number; diff_valor: number }[] }) {
   if (!itens.length) return <Vazio texto="Sem variações neste recorte." />
   return (
-    <table className="w-full text-sm tabular-nums">
+    <div className="overflow-x-auto"><table className="w-full text-sm tabular-nums">
       <thead className="text-left text-xs uppercase text-suave">
         <tr><th className="py-2 pr-2">#</th><th className="py-2 pr-2">Colaborador</th><th className="py-2 pr-2 text-right">Horas</th><th className="py-2 text-right">R$</th></tr>
       </thead>
@@ -168,6 +168,6 @@ function TabelaVar({ itens }: { itens: { colaborador_id: number; nome: string; u
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   )
 }

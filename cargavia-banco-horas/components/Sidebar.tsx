@@ -2,11 +2,11 @@
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 
-type Item = { href: string; rotulo: string; icone: string; filtros?: boolean; badge?: number }
-type Grupo = { titulo: string; itens: Item[] }
+export type Item = { href: string; rotulo: string; icone: string; filtros?: boolean; badge?: number }
+export type Grupo = { titulo: string; itens: Item[] }
 
 // Ícones em traço (mesmo desenho do protótipo)
-const I: Record<string, string> = {
+export const I: Record<string, string> = {
   relogio: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
   indice: 'M4 19V9M10 19V5M16 19v-7M22 19H2',
   mov: 'M7 4v16M7 4L3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4',
@@ -25,9 +25,11 @@ const I: Record<string, string> = {
   aud: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4M8 11h6M11 8v6',
   sino: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0',
   usu: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4',
+  acoes: 'M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h7M18 16l1.5 1.5L22 15',
+  mais: 'M4 6h16M4 12h16M4 18h16',
 }
 
-function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
+export function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
   const painel: Item[] = [
     { href: '/painel', rotulo: 'Relógio da meta', icone: 'relogio', filtros: true },
     { href: '/previsao', rotulo: 'Previsão e vencimentos', icone: 'prev', filtros: true },
@@ -49,6 +51,7 @@ function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
     { titulo: 'Minha área', itens: [
       { href: '/gestor', rotulo: 'Minha equipe', icone: 'equipe' },
       { href: '/gestor/decisoes', rotulo: 'Decisões', icone: 'plano' },
+      { href: '/acoes', rotulo: 'Ações dos planos', icone: 'acoes' },
       { href: '/gestor/folgas', rotulo: 'Folgas', icone: 'folga' },
     ] },
     { titulo: 'Indicadores', itens: [painel[0], painel[4], { href: '/relatorios', rotulo: 'Relatórios', icone: 'rel', filtros: true }] },
@@ -69,6 +72,7 @@ function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
     { titulo: 'Painel', itens: painel },
     { titulo: 'Ação', itens: [
       { href: '/decisoes', rotulo: 'Plano de ação', icone: 'plano' },
+      { href: '/acoes', rotulo: 'Ações dos planos', icone: 'acoes' },
       { href: '/eficacia', rotulo: 'Eficácia dos gestores', icone: 'efic' },
       { href: '/rh/vagas', rotulo: 'Vagas abertas', icone: 'top' },
       { href: '/alertas', rotulo: 'Alertas', icone: 'alerta', filtros: true },
@@ -106,9 +110,6 @@ export function Sidebar({ papel, admin, notif }: { papel: string; admin: boolean
             {g.itens.map((it) => link(it))}
           </div>
         ))}
-      </nav>
-      <nav aria-label="Menu principal" className="-mx-1 flex gap-1 overflow-x-auto pb-2 lg:hidden">
-        {gs.flatMap((g) => g.itens).map((it) => link(it, true))}
       </nav>
     </>
   )

@@ -125,3 +125,12 @@ export async function reavaliarPlano(id: string, ishikawa: unknown, comentario: 
   return { ok: d.resolvido ? `Problema marcado como resolvido (score ${d.anterior ?? '–'} → ${d.score}). A Presidência foi avisada.`
     : `Reavaliação registrada: score ${d.anterior ?? '–'} → ${d.score}. Próxima em ${d.proxima?.split('-').reverse().join('/')}.` }
 }
+
+// Gestor: responde uma ação do plano de revisão na tela "Ações dos planos"
+export async function responderAcao(id: string, indice: number, campos: Record<string, string>): Promise<Retorno> {
+  const { erro, data } = await rpc('f_acao_atualizar', { p_id: id, p_indice: indice, p_campos: campos })
+  if (erro) return { erro }
+  revalidatePath('/acoes'); revalidatePath('/gestor', 'layout'); revalidatePath('/decisoes', 'layout')
+  const d = data as { completa: boolean; feitas: number; total: number; pendentes: number }
+  return { ok: `${d.completa ? 'Ação salva' : 'Salvo, mas a ação continua pendente de detalhamento'} · plano: ${d.feitas} de ${d.total} feitas${d.pendentes ? ` · ${d.pendentes} pendentes` : ''}.` }
+}

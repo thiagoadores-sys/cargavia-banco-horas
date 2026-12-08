@@ -54,7 +54,7 @@ export default async function Matriz({ searchParams }: { searchParams: SP }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Diagnóstico · por setor</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">{cont('Contratar')} setores precisam de gente, {cont('Compensar folgas')} de folgas e {cont('Rever processos')} de revisão de processos</h1>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl tracking-tight">{cont('Contratar')} setores precisam de gente, {cont('Compensar folgas')} de folgas e {cont('Rever processos')} de revisão de processos</h1>
           <p className="mt-1 text-sm text-suave">Falta de pessoal (vagas ÷ limite) × banco por pessoa. Clique num setor para simular e comunicar o gestor.</p>
         </div>
         {barra}

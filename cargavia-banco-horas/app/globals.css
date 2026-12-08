@@ -68,3 +68,11 @@ body {
   .folha [class*="bg-[#60A5FA]/5"], .folha [class*="bg-laranja/"] { background: #fff7ed !important; }
   .folha section, .folha table, .folha [role="figure"] { break-inside: avoid; }
 }
+
+/* Celular: campos com 16px (o iPhone não dá zoom ao tocar), toques maiores e tabelas roláveis */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+  main table { min-width: 560px; }
+  main .overflow-x-auto { -webkit-overflow-scrolling: touch; margin-left: -0.25rem; margin-right: -0.25rem; }
+  html { -webkit-text-size-adjust: 100%; }
+}

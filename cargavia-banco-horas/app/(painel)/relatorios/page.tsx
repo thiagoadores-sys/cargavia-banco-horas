@@ -192,7 +192,7 @@ export default async function Relatorios({ searchParams }: { searchParams: SP })
       <div className="nao-imprimir flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Ação · relatórios</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Relatório {fm.titulo.toLowerCase()} · {fm.para}</h1>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl tracking-tight">Relatório {fm.titulo.toLowerCase()} · {fm.para}</h1>
           <p className="mt-1 text-sm text-suave">{fm.desc} Cada download fica registrado na auditoria.</p>
         </div>
         {barra}
@@ -211,7 +211,7 @@ export default async function Relatorios({ searchParams }: { searchParams: SP })
         </nav>
       )}
       <RelatorioBotoes dados={a} extra={ex} formato={formato} />
-      <article className={`${card} folha space-y-8 p-8`}>
+      <article className={`${card} folha space-y-8 p-4 sm:p-8`}>
         <header className="border-b border-borda pb-4">
           <p className="text-sm font-bold text-laranja">Cargavia · Relatório {fm.titulo.toLowerCase()} ({fm.para})</p>
           <h2 className="mt-1 text-2xl font-bold">{a.escopo} · semana {a.semana}</h2>

@@ -38,7 +38,7 @@ export default async function Justificar({ params }: { params: Promise<{ id: str
     <>
       <Link href="/gestor/decisoes" className="text-sm text-suave hover:text-texto">← Decisões</Link>
       <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-ruim">Não eficaz · justifique até {d.prazo_justificativa ? dataCurta(d.prazo_justificativa) : 'o prazo'}</p>
-      <h1 className="mt-1 text-3xl font-bold">“{d.titulo}” não reduziu o banco</h1>
+      <h1 className="mt-1 text-2xl font-bold sm:text-3xl">“{d.titulo}” não reduziu o banco</h1>
       <p className="mt-1 text-sm text-suave">{d.setor} · prazo {dataCurta(d.prazo)} · medida pela base semanal importada pelo RH</p>
       <div className="my-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi titulo="Banco no início" valor={horasTxt(m?.banco_inicial ?? d.banco_inicial)} detalhe={`${pessoas.length || 'todas as'} pessoas`} />
@@ -47,7 +47,7 @@ export default async function Justificar({ params }: { params: Promise<{ id: str
         <Kpi titulo="Resultado" valor={pctTxt(m?.variacao ?? d.variacao_atual)} detalhe="subiu em vez de cair" destaque />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className={`${card} p-5`}>
+        <section className={`${card} p-4 sm:p-5`}>
           <h2 className="font-semibold">O que os dados mostram</h2>
           <p className="mb-3 text-xs text-suave">Folgas das pessoas da decisão, conferidas com o banco da semana.</p>
           <p className="mb-3 text-sm"><strong>{realizadas} de {folgas.length}</strong> folgas confirmadas e conferidas no banco.</p>

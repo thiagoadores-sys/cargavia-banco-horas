@@ -24,7 +24,7 @@ export default async function NovaFolga({ searchParams }: { searchParams: Promis
     <>
       <Link href={`/gestor?setor=${atual.id}`} className="text-sm text-suave hover:text-texto">← Minha equipe</Link>
       <Cabecalho kicker={`Agendar folga · ${atual.nome}`} titulo="Escolha os dias e as horas" sub="Vários dias de uma vez, dia inteiro ou parcial (sair mais cedo / entrar mais tarde). O RH aprova e você recebe a resposta por notificação." />
-      <div className={`${card} p-5`}>
+      <div className={`${card} p-4 sm:p-5`}>
         <Calendario hoje={hoje()} fora={fora} iniciais={pedidos}
           equipe={time.slice(0, 40).map((m) => ({ id: m.colaborador_id, nome: m.nome, horas: m.horas, escala: m.escala, inicio: m.inicio_ciclo }))} />
       </div>

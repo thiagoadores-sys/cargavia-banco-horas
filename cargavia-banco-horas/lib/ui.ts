@@ -5,4 +5,4 @@ export const botao =
   'w-full rounded-lg bg-laranja px-4 py-2.5 font-semibold text-black hover:bg-laranja-forte disabled:opacity-60'
 export const card = 'rounded-2xl border border-borda bg-superficie'
 export const select =
-  'rounded-lg border border-borda bg-fundo px-2.5 py-2 text-sm text-texto focus:border-laranja'
+  'w-full min-w-0 rounded-lg border border-borda bg-fundo px-2.5 py-2 text-sm text-texto focus:border-laranja sm:w-auto'

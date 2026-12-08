@@ -34,7 +34,7 @@ export default async function RelatorioPlano({ params }: { params: Promise<{ id:
         <Link href={voltar} className="text-sm text-suave hover:text-texto">← {perfil.papel === 'gestor' ? 'Voltar ao plano' : 'Voltar à decisão'}</Link>
         <BotaoImprimirPlano titulo={`${d.titulo} · ${d.setor}`} />
       </div>
-      <article className={`${card} folha space-y-6 p-8`}>
+      <article className={`${card} folha space-y-6 p-4 sm:p-8`}>
         <header className="border-b border-borda pb-4">
           <p className="text-sm font-bold text-laranja">Cargavia · Relatório do plano de revisão de processos</p>
           <h1 className="mt-1 text-2xl font-bold">{d.setor}</h1>

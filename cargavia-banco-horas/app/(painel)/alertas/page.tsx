@@ -43,7 +43,7 @@ export default async function Alertas({ searchParams }: { searchParams: SP }) {
       <CoberturaDados />
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Ação · alertas</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{a.length ? `${a.length} alertas pedem atenção` : 'Nenhum alerta agora'}</h1>
+        <h1 className="mt-1 text-2xl font-bold sm:text-3xl tracking-tight">{a.length ? `${a.length} alertas pedem atenção` : 'Nenhum alerta agora'}</h1>
         <p className="mt-1 text-sm text-suave">Calculados na hora com a base mais recente e o seu escopo de acesso.</p>
       </div>
       <div className="grid gap-3">

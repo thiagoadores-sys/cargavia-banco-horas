@@ -44,12 +44,12 @@ export default async function Previsao({ searchParams }: { searchParams: SP }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Painel · previsão</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Em 5 semanas o banco deve estar entre {fmtHoras(fim.lo)} h e {fmtHoras(fim.hi)} h</h1>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl tracking-tight">Em 5 semanas o banco deve estar entre {fmtHoras(fim.lo)} h e {fmtHoras(fim.hi)} h</h1>
           <p className="mt-1 text-sm text-suave">Tendência das últimas 8 semanas, com faixa de incerteza de 90%. {fmtHoras(tot.a30)} h vencem nos próximos 30 dias e viram pagamento se não forem compensadas.</p>
         </div>
         {barra}
       </div>
-      <section className={`${card} p-5`} aria-labelledby="t-prev">
+      <section className={`${card} p-4 sm:p-5`} aria-labelledby="t-prev">
         <h2 id="t-prev" className="mb-2 font-semibold">Histórico e previsão · linha verde = alvo do mês ({fmtHoras(alvo)} h)</h2>
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Previsão: em 5 semanas entre ${fmtHoras(fim.lo)} e ${fmtHoras(fim.hi)} horas; ponto central ${fmtHoras(fim.v)}`}>
           <path d={`M${X(ultimo)} ${Y(hist[ultimo].horas)} ${prev.map((p, k) => `L${X(ultimo + k + 1)} ${Y(p.hi)}`).join(' ')} ${[...prev].reverse().map((p, k) => `L${X(ultimo + 5 - k)} ${Y(p.lo)}`).join(' ')} Z`} fill="var(--cor-laranja)" opacity="0.15" />

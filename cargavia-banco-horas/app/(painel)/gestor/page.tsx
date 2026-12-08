@@ -48,7 +48,7 @@ export default async function MinhaEquipe({ searchParams }: { searchParams: Prom
         <Kpi titulo="Acima de 100 h" valor={String(time.filter((m) => m.horas >= 100).length)} detalhe="começar por elas" />
         <Kpi titulo="Folgas programadas" valor={horasTxt(programadas)} detalhe="aguardando RH ou aprovadas" />
       </div>
-      <form method="get" action="/gestor/folgas/nova" className={`${card} p-5`}>
+      <form method="get" action="/gestor/folgas/nova" className={`${card} p-4 sm:p-5`}>
         <input type="hidden" name="setor" value={atual.id} />
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-semibold">Pessoas da equipe</h2><p className="text-xs text-suave">Marque uma ou mais pessoas e escolha os dias no calendário. A escala vem do cadastro do RH; corrija se estiver errada.</p></div>

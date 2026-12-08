@@ -81,8 +81,8 @@ export default async function Regras({ searchParams }: { searchParams: Promise<R
           </section>
         )
       })}
-      {edita && <details className={`${card} mb-6 p-5`}><summary className="cursor-pointer font-semibold">+ Nova convenção (outro sindicato)</summary><div className="mt-3"><ConvencaoForm c={null} edita /></div></details>}
-      <section id="natureza" className={`${card} mb-6 p-5`}>
+      {edita && <details className={`${card} mb-6 p-4 sm:p-5`}><summary className="cursor-pointer font-semibold">+ Nova convenção (outro sindicato)</summary><div className="mt-3"><ConvencaoForm c={null} edita /></div></details>}
+      <section id="natureza" className={`${card} mb-6 p-4 sm:p-5`}>
         <h2 className="mb-1 font-semibold">Natureza dos setores</h2>
         <p className="mb-3 text-xs text-suave">Setores <strong className="text-texto">administrativos</strong> com quadro completo e banco alto aparecem como <strong className="text-[#93C5FD]">Rever processos</strong> na matriz: a sugestão passa a ser revisar o fluxo e redistribuir tarefas, e não só compensar. Vale para o setor em todas as unidades.</p>
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -103,7 +103,7 @@ export default async function Regras({ searchParams }: { searchParams: Promise<R
           })}
         </ul>
       </section>
-      <section className={`${card} p-5`}>
+      <section className={`${card} p-4 sm:p-5`}>
         <h2 className="mb-1 font-semibold">Feriados</h2>
         <p className="mb-3 text-xs text-suave">Nacionais já cadastrados. Inclua os estaduais e municipais de cada unidade: entram nas horas previstas e no adicional de feriado.</p>
         {edita && (
