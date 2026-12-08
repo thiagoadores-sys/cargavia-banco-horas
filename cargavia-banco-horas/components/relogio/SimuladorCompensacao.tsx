@@ -151,15 +151,17 @@ function Combinar({ dados, horas, alvo, x, pct, podeDecidir, prazoPadrao }: { da
     <section aria-labelledby="t-comb" className="grid gap-3 rounded-2xl border border-laranja/60 bg-laranja/5 p-4">
       <h3 id="t-comb" className="text-base font-bold">Combinar com o “E se…?” (Top 100) e decidir</h3>
       <p className="text-xs text-suave">O percentual do Top 100 é o mesmo do simulador “E se…?” acima. Quem está nos dois cenários conta uma vez só (zera o banco).</p>
+      <p className="text-sm">Banco total hoje: <strong>{n0(horas)} h</strong> · alvo de {n0(alvo)} h. A coluna “Banco total depois” é o banco de todos, já descontadas as horas compensadas no cenário.</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-suave"><tr className="border-b border-borda"><th className="py-1.5 pr-3">Cenário</th><th className="pr-3">Pessoas</th><th className="pr-3">Horas compensadas</th><th className="pr-3">Banco depois</th><th className="pr-3">Passivo evitado</th><th>Meta</th></tr></thead>
+          <thead className="text-left text-xs uppercase text-suave"><tr className="border-b border-borda"><th className="py-1.5 pr-3">Cenário</th><th className="pr-3">Pessoas</th><th className="pr-3">Horas compensadas</th><th className="pr-3">Banco total depois</th><th className="pr-3">Passivo evitado</th><th>Meta</th></tr></thead>
           <tbody>
+            <tr className="border-b border-borda/60 text-suave"><td className="py-1.5 pr-3">Hoje, sem compensar</td><td className="pr-3">—</td><td className="pr-3">—</td><td className="pr-3 tabular-nums">{n0(horas)} h</td><td className="pr-3">—</td><td className={horas <= alvo ? 'text-bom' : 'text-ruim'}>{horas <= alvo ? '✔ bate' : `faltam ${n0(horas - alvo)} h`}</td></tr>
             {linhas.map((l) => (
               <tr key={l.id} className={`border-b border-borda/60 ${escolhido?.id === l.id ? 'bg-laranja/10 font-semibold' : ''}`}>
                 <td className="py-1.5 pr-3">{l.rot}{l.id === 'AB' && l.ambos > 0 && <span className="block text-[11px] font-normal text-suave">{n0(l.ambos)} pessoa(s) estão nos dois</span>}</td>
                 <td className="pr-3 tabular-nums">{n0(l.n)}</td><td className="pr-3 tabular-nums">{n0(l.h)} h</td>
-                <td className="pr-3 tabular-nums">{n0(l.novo)} h</td><td className="pr-3 tabular-nums">{brl(l.v)}</td>
+                <td className="pr-3 tabular-nums">{n0(l.novo)} h <span className="text-[11px] font-normal text-suave">(−{pc(horas ? l.h / horas : 0)})</span></td><td className="pr-3 tabular-nums">{brl(l.v)}</td>
                 <td className={l.novo <= alvo ? 'text-bom' : 'text-ruim'}>{l.novo <= alvo ? '✔ bate' : `faltam ${n0(l.novo - alvo)} h`}</td>
               </tr>
             ))}
