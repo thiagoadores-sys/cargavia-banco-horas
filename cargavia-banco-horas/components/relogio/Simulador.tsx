@@ -1,4 +1,5 @@
 'use client'
+import { mudarCenarios, useCenarios } from '@/lib/cenarios'
 import { useState } from 'react'
 
 const fh = (h: number) => `${Math.round(h).toLocaleString('pt-BR')} h`
@@ -8,7 +9,8 @@ export function Simulador({ horas, alvo, top100, crescimento, semanasRestantes, 
   horas: number; alvo: number; top100: number; crescimento: number; semanasRestantes: number; valorHora: number; mes: string
 }) {
   const [aberto, setAberto] = useState(false)
-  const [pct, setPct] = useState(15)
+  const { pct } = useCenarios()
+  const setPct = (v: number) => mudarCenarios({ pct: v })
   const [semanas, setSemanas] = useState(Math.max(1, semanasRestantes || 4))
   const [he, setHe] = useState(false)
   const compensar = top100 * (pct / 100)

@@ -29,6 +29,25 @@ export async function enviarDecisoes(grupos: { setor: number; colabs: number[] }
   return { ok: `${n} decisão(ões) enviada(s) — uma por setor. Os gestores já receberam a notificação.` }
 }
 
+// Cenário aceito no painel ("compensar até X h" e/ou "Top 100"): uma decisão de folgas por setor,
+// com todas as pessoas do cenário; cada gestor é notificado e vê a lista na tela de decisões
+export async function aceitarCenarios(grupos: { setor: number; colabs: number[]; meta: number }[], d: { titulo: string; descricao: string; prazo: string }): Promise<Retorno> {
+  if (!grupos.length) return { erro: 'Nenhuma pessoa no cenário escolhido.' }
+  const sb = await createClient()
+  let n = 0
+  for (const g of grupos) {
+    const { error } = await sb.rpc('f_decisao_criar', {
+      p_setor: g.setor, p_tipo: 'folgas', p_titulo: d.titulo, p_descricao: d.descricao, p_colabs: g.colabs, p_meta: Math.min(1, Math.max(0.01, g.meta)), p_prazo: d.prazo,
+    })
+    if (error) return { erro: limpa(error.message) + (n ? ` (${n} setor(es) já notificados)` : '') }
+    n++
+  }
+  const pessoas = grupos.reduce((a, g) => a + g.colabs.length, 0)
+  await auditar('Cenário de compensação aceito', `${n} setor(es) · ${pessoas} pessoa(s) · ${d.titulo}`, true)
+  revalidatePath('/decisoes'); revalidatePath('/gestor/decisoes')
+  return { ok: `Cenário aceito: ${n} decisão(ões) de folga criada(s), uma por setor, com ${pessoas.toLocaleString('pt-BR')} pessoa(s). Os gestores já foram notificados.` }
+}
+
 export async function salvarMeta(f: FormData) {
   const sb = await createClient()
   const { error } = await sb.rpc('f_meta_salvar', {

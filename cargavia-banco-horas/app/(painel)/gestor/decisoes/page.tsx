@@ -27,6 +27,14 @@ export default async function DecisoesGestor({ searchParams }: { searchParams: P
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-bold text-laranja">{TIPOS[d.tipo]} · {d.setor}</span><span className="flex items-center gap-2"><Selo resultado={d.medicao?.resultado} externo={d.medicao?.externo_aceito} /><StatusTxt status={d.status} /></span></div>
             <h2 className="mt-2 text-lg font-bold">{d.titulo}</h2>
             {d.descricao && <p className="mt-1 text-sm text-suave">{d.descricao}</p>}
+            {d.envolvidos.length > 0 && (
+              <details className="mt-2 rounded-lg border border-borda bg-superficie-2 px-3 py-2 text-sm" open={d.status === 'aguardando'}>
+                <summary className="cursor-pointer font-semibold">{d.envolvidos.length} colaborador(es) nesta decisão · {Math.round(d.envolvidos.reduce((a, x) => a + x.horas, 0)).toLocaleString('pt-BR')} h hoje</summary>
+                <ul className="mt-2 grid max-h-64 gap-0.5 overflow-y-auto text-xs sm:grid-cols-2">
+                  {d.envolvidos.map((x) => <li key={x.id} className="flex justify-between gap-2"><span>{x.nome}{x.funcao ? <span className="text-suave"> · {x.funcao}</span> : null}</span><span className="tabular-nums text-suave">{Math.round(x.horas).toLocaleString('pt-BR')} h</span></li>)}
+                </ul>
+              </details>
+            )}
             <p className="mt-2 text-xs text-suave">Prazo {dataCurta(d.prazo)} · meta −{Math.round(d.meta_reducao * 100)}%{d.medicao ? ` · medido: ${pctTxt(d.medicao.variacao)}` : ''}</p>
             {d.tipo === 'processos' && ['aguardando', 'execucao'].includes(d.status) && (
               <Link href={`/gestor/decisoes/${d.id}/plano`} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-[#60A5FA] px-4 text-sm font-bold text-black">

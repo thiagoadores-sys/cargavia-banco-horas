@@ -1,6 +1,6 @@
 'use client'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useTransition } from 'react'
+import { useOptimistic, useTransition } from 'react'
 import { select } from '@/lib/ui'
 
 type Props = {
@@ -15,18 +15,23 @@ type Props = {
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
 // Filtros globais em uma linha; cada mudança atualiza a URL (dá para compartilhar o link)
-export function FilterBar({ semanas, unidades, diretorias, setores, valores, ocultarSemana }: Props) {
+export function FilterBar({ semanas, unidades, diretorias, setores, valores: doServidor, ocultarSemana }: Props) {
   const router = useRouter()
   const path = usePathname()
   const sp = useSearchParams()
   const [pendente, iniciar] = useTransition()
+  // A seleção aparece na hora; os números chegam logo depois, sem travar a tela
+  const [valores, aplicar] = useOptimistic(doServidor, (atual, v: Partial<Props['valores']>) => ({ ...atual, ...v }))
 
-  function mudar(chave: string, valor: string) {
+  function mudar(chave: 'semana' | 'unidade' | 'diretoria' | 'setor', valor: string) {
     const novo = new URLSearchParams(sp.toString())
     if (valor) novo.set(chave, valor)
     else novo.delete(chave)
     if (chave === 'unidade' || chave === 'diretoria') novo.delete('setor')
-    iniciar(() => router.push(`${path}?${novo}`, { scroll: false }))
+    iniciar(() => {
+      aplicar({ [chave]: valor ? Number(valor) : null, ...(chave === 'unidade' || chave === 'diretoria' ? { setor: null } : {}) })
+      router.push(`${path}?${novo}`, { scroll: false })
+    })
   }
 
   const setoresFiltrados = setores.filter(
@@ -80,7 +85,7 @@ export function FilterBar({ semanas, unidades, diretorias, setores, valores, ocu
           onClick={() => {
             const novo = new URLSearchParams()
             if (sp.get('semana')) novo.set('semana', sp.get('semana')!)
-            iniciar(() => router.push(`${path}?${novo}`, { scroll: false }))
+            iniciar(() => { aplicar({ unidade: null, diretoria: null, setor: null }); router.push(`${path}?${novo}`, { scroll: false }) })
           }}
           className="pb-2 text-sm text-laranja underline"
         >

@@ -39,7 +39,8 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
     <div className="mt-5 grid gap-5 rounded-xl border border-[#60A5FA]/40 bg-[#60A5FA]/5 p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-bold uppercase tracking-wider text-[#93C5FD]">Plano de revisão do gestor</p>
-        <p className="text-xs text-suave">{p.enviado_em ? `Enviado em ${dataCurta(p.enviado_em.slice(0, 10))}` : 'Rascunho'}{p.atualizado_em ? ` · atualizado em ${dataCurta(p.atualizado_em.slice(0, 10))}` : ''}</p>
+        <p className="text-xs text-suave">{p.enviado_em ? `Enviado em ${dataCurta(p.enviado_em.slice(0, 10))}` : 'Rascunho'}{p.enviado_por ? ` por ${p.enviado_por.nome}` : ''}{p.atualizado_em ? ` · atualizado em ${dataCurta(p.atualizado_em.slice(0, 10))}` : ''}{p.atualizado_por ? ` por ${p.atualizado_por.nome}` : ''}</p>
+        {(p.preenchido_por || p.enviado_por) && <p className="text-sm">Respondido por: <strong>{(p.enviado_por ?? p.preenchido_por)!.nome}</strong>{p.preenchido_por && p.enviado_por && p.preenchido_por.id !== p.enviado_por.id ? ` · começado por ${p.preenchido_por.nome}` : ''}</p>}
       </div>
       {(() => {
         const sc = scoreProblema(p.ishikawa), av = p.avaliacoes ?? []
@@ -61,7 +62,7 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
                 ))}
               </div>
             )}
-            {av.length > 0 && <p className="text-xs text-suave">Última avaliação: {av.at(-1)!.comentario}</p>}
+            {av.length > 0 && <p className="text-xs text-suave">Última avaliação: {av.at(-1)!.comentario}{av.at(-1)!.por ? ` · por ${av.at(-1)!.por}` : ''}</p>}
           </div>
         )
       })()}
@@ -117,7 +118,7 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
                   : a.de && a.para && <span className="block font-normal">{a.de.nome} <span className="text-ruim">{Math.round(a.de.horas)} h</span> → {a.para.nome} <span className="text-bom">{Math.round(a.para.horas)} h</span></span>}</td><td className="pr-2">{a.por_que || '—'}</td><td className="pr-2">{a.onde || '—'}</td>
                 <td className="pr-2">{a.responsavel}</td><td className="pr-2">{a.prazo ? dataCurta(a.prazo) : '—'}</td><td className="pr-2">{a.como || '—'}</td>
                 <td className="pr-2">{a.custo ? brl(a.custo) : '—'}</td><td className="pr-2">{a.horas_mes || '—'}</td>
-                <td className={!acaoCompleta(a) ? 'font-semibold text-alerta' : a.status === 'feito' ? 'text-bom' : a.status === 'andamento' ? 'text-alerta' : 'text-suave'}>{acaoCompleta(a) ? STATUS_ACAO[a.status] : 'Pendente de detalhamento'}</td>
+                <td className={!acaoCompleta(a) ? 'font-semibold text-alerta' : a.status === 'feito' ? 'text-bom' : a.status === 'andamento' ? 'text-alerta' : 'text-suave'}>{acaoCompleta(a) ? STATUS_ACAO[a.status] : 'Pendente de detalhamento'}{a.atualizado_por && <span className="block text-[10px] font-normal text-suave">por {a.atualizado_por}</span>}</td>
               </tr>))}</tbody>
           </table>
         </div>

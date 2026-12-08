@@ -1,5 +1,5 @@
 'use client'
-import { useActionState, useState, useTransition } from 'react'
+import { memo, useActionState, useCallback, useDeferredValue, useMemo, useState, useTransition } from 'react'
 import { reavaliarPlano, salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
 import { APOIOS, CATEGORIAS_6M, CONCENTRACAO, GUIAS, GUT, ROTEIRO, acaoCompleta, diagnosticar, faixaGut, faixaScore, faltaNaAcao, notaGut, opcoesAcao, permiteRedistribuir, scoreProblema, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type Pessoa, type PlanoProcessos } from '@/lib/processos'
 import { campo } from '@/lib/ui'
@@ -15,6 +15,56 @@ function Guia({ itens }: { itens: readonly string[] }) {
     </details>
   )
 }
+// Um grupo dos 6M. Memorizado: marcar uma causa redesenha só o grupo clicado, e não o formulário inteiro
+type Cat = (typeof CATEGORIAS_6M)[number]
+const Categoria = memo(function Categoria({ c, l, alternar, mudar, addCausa }: {
+  c: Cat; l: Causa[]; alternar: (cat: string, texto: string) => void; mudar: (cat: string, texto: string, v: Partial<Causa>) => void; addCausa: (cat: string, texto: string) => void
+}) {
+  const [nova, setNova] = useState('')
+  const somar = () => { if (nova.trim()) { addCausa(c.id, nova.trim()); setNova('') } }
+  const outras = l.filter((x) => !c.perguntas.some((g) => g.causa === x.texto))
+            const linha = (texto: string, pergunta: string | null) => {
+              const sel = l.find((x) => x.texto === texto)
+              return (
+                <li key={texto} className={`grid gap-1 rounded-lg px-2 py-1.5 ${sel ? (sel.principal ? 'bg-laranja/15' : 'bg-superficie') : ''}`}>
+                  <label className="flex items-start gap-2 text-xs">
+                    <input type="checkbox" checked={!!sel} onChange={() => alternar(c.id, texto)} className="mt-0.5 accent-[var(--cor-laranja)]" />
+                    <span><span className={sel ? 'font-semibold' : ''}>{texto}</span>{pergunta && <span className="block text-[11px] text-suave">{pergunta}</span>}</span>
+                  </label>
+                  {sel && (
+                    <div className="flex flex-wrap items-center gap-2 pl-6 text-[11px]">
+                      {(Object.keys(GUT) as (keyof typeof GUT)[]).map((k) => (
+                        <label key={k} title={GUT[k].ajuda} className="flex items-center gap-1 text-suave">{GUT[k].rotulo}
+                          <select value={sel[k] ?? (k === 'g' ? { alto: 5, medio: 3, baixo: 1 }[sel.impacto ?? 'medio'] : 3)} onChange={(e) => mudar(c.id, texto, { [k]: Number(e.target.value) })}
+                            aria-label={`${GUT[k].rotulo} de ${texto}: ${GUT[k].ajuda}`} className="rounded border border-borda bg-fundo px-1 py-0.5 text-texto">
+                            {[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                      <span className={`font-bold ${faixaGut(notaGut(sel)).cor}`}>nota {notaGut(sel)} · {faixaGut(notaGut(sel)).rotulo}</span>
+                      <button type="button" aria-pressed={sel.principal} onClick={() => mudar(c.id, texto, { principal: !sel.principal })}
+                        className={`rounded-full border px-2 py-0.5 ${sel.principal ? 'border-laranja text-laranja' : 'border-borda text-suave'}`}>★ principal</button>
+                    </div>
+                  )}
+                </li>
+              )
+            }
+            return (
+              <fieldset key={c.id} className="grid content-start gap-2 rounded-xl border border-borda bg-superficie-2 p-3">
+                <legend className="px-1 text-sm font-semibold">{c.titulo} <span className="font-normal text-suave">· {c.guia}{l.length ? ` · ${l.length} marcada(s)` : ''}</span></legend>
+                <ul className="grid gap-0.5">
+                  {c.perguntas.map((g) => linha(g.causa, g.q))}
+                  {outras.map((x) => linha(x.texto, null))}
+                </ul>
+                <div className="flex gap-2">
+                  <input value={nova} onChange={(e) => setNova(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); somar() } }}
+                    aria-label={`Outra causa em ${c.titulo}`} placeholder="Outra causa, com as palavras da equipe" className={`${campo} flex-1 py-1.5 text-xs`} />
+                  <button type="button" onClick={somar} className="rounded-lg border border-borda px-3 text-xs hover:border-laranja">+</button>
+                </div>
+              </fieldset>
+            )
+})
+const VAZIO: Causa[] = []
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
 // Plano de revisão de processos:
@@ -35,27 +85,25 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
     return inicial ? { ...base, ...inicial, ishikawa: { ...ishikawaVazio(), ...(inicial.ishikawa ?? {}) }, porques: inicial.porques ?? base.porques,
       problema: inicial.problema ?? base.problema, acoes: inicial.acoes.map((a) => ({ ...acaoVazia(prazo), ...a })) } : base
   })
-  const [nova, setNova] = useState<Record<string, string>>({})
   const [estado, acao, pend] = useActionState<Retorno, FormData>(salvarPlanoProcessos, null)
   const [coment, setComent] = useState('')
   const [resolvido, setResolvido] = useState(false)
   const [resReav, setResReav] = useState<Retorno>(null)
   const [pendReav, iniciarReav] = useTransition()
-  const set = (v: Partial<PlanoProcessos>) => setP({ ...p, ...v })
+  const set = (v: Partial<PlanoProcessos>) => setP((x) => ({ ...x, ...v }))
   const diag = (i: number, v: Partial<PlanoProcessos['diagnostico'][number]>) => set({ diagnostico: p.diagnostico.map((d, j) => (j === i ? { ...d, ...v } : d)) })
   const ac = (i: number, v: Partial<AcaoPlano>) => set({ acoes: p.acoes.map((a, j) => (j === i ? { ...a, ...v } : a)) })
   const ish = p.ishikawa ?? ishikawaVazio()
-  const addCausa = (cat: string) => {
-    const t = (nova[cat] ?? '').trim()
-    if (!t) return
-    set({ ishikawa: { ...ish, [cat]: [...(ish[cat] ?? []), { texto: t, principal: false, outra: true, g: 3, u: 3, t: 3 }] } }); setNova({ ...nova, [cat]: '' })
-  }
-  const alternar = (cat: string, texto: string) => {
-    const l = ish[cat] ?? []
-    set({ ishikawa: { ...ish, [cat]: l.some((x) => x.texto === texto) ? l.filter((x) => x.texto !== texto) : [...l, { texto, principal: false, g: 3, u: 3, t: 3 }] } })
-  }
-  const mudar = (cat: string, texto: string, v: Partial<Causa>) => set({ ishikawa: { ...ish, [cat]: (ish[cat] ?? []).map((x) => (x.texto === texto ? { ...x, ...v } : x)) } })
-  const dx = diagnosticar(ish)
+  // Funções estáveis (não mudam a cada clique), para os grupos memorizados não redesenharem à toa
+  const mexer = useCallback((cat: string, f: (l: Causa[]) => Causa[]) =>
+    setP((x) => { const i = x.ishikawa ?? ishikawaVazio(); return { ...x, ishikawa: { ...i, [cat]: f(i[cat] ?? []) } } }), [])
+  const addCausa = useCallback((cat: string, t: string) => mexer(cat, (l) => l.some((x) => x.texto === t) ? l : [...l, { texto: t, principal: false, outra: true, g: 3, u: 3, t: 3 }]), [mexer])
+  const alternar = useCallback((cat: string, texto: string) =>
+    mexer(cat, (l) => l.some((x) => x.texto === texto) ? l.filter((x) => x.texto !== texto) : [...l, { texto, principal: false, g: 3, u: 3, t: 3 }]), [mexer])
+  const mudar = useCallback((cat: string, texto: string, v: Partial<Causa>) => mexer(cat, (l) => l.map((x) => (x.texto === texto ? { ...x, ...v } : x))), [mexer])
+  // Diagnóstico, ranking e ações sugeridas recalculam logo depois do clique, sem segurar a marcação
+  const ishD = useDeferredValue(ish)
+  const dx = useMemo(() => diagnosticar(ishD), [ishD])
   const causas = dx.ranking.map((r) => ({ ...r })).sort((a, b) => Number(b.principal) - Number(a.principal) || b.nota - a.nota)
   const altos = causas.filter((c) => c.nota >= 27).length
   const prioritaria = dx.ranking.find((r) => r.principal) ?? dx.ranking[0]
@@ -66,7 +114,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
   const tit = 'text-sm font-bold'
   const pr = p.problema ?? { descricao: '', onde: '', quando: '', impacto: '' }
   const rot = (m: Membro) => `${m.nome} · ${m.funcao} · ${Math.round(m.horas)} h`
-  const score = scoreProblema(ish)
+  const score = useMemo(() => scoreProblema(ishD), [ishD])
   const temAcao = (cat: string, texto: string, acao: string) => p.acoes.some((a) => a.o_que === acao && a.por_que === `${cat}: ${texto}`)
   const marcarAcao = (cat: string, texto: string, o: { acao: string; tipo: string }) => {
     const por = `${cat}: ${texto}`
@@ -110,7 +158,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
                   <tbody>{av.map((x, k) => (
                     <tr key={k} className="border-t border-borda"><td className="py-1 pr-2">{x.data.split('-').reverse().join('/')}</td>
                       <td className={`pr-2 font-bold ${faixaScore(x.score).cor}`}>{x.score}{k > 0 ? <span className="ml-1 font-normal text-suave">({x.score - av[k - 1].score >= 0 ? '+' : ''}{x.score - av[k - 1].score})</span> : null}</td>
-                      <td className="pr-2 tabular-nums">{x.banco === null ? '—' : `${Math.round(x.banco).toLocaleString('pt-BR')} h`}</td><td>{x.comentario}{x.resolvido ? ' · ✔ resolvido' : ''}</td></tr>
+                      <td className="pr-2 tabular-nums">{x.banco === null ? '—' : `${Math.round(x.banco).toLocaleString('pt-BR')} h`}</td><td>{x.comentario}{x.por ? <span className="text-suave"> · {x.por}</span> : null}{x.resolvido ? ' · ✔ resolvido' : ''}</td></tr>
                   ))}</tbody>
                 </table>
               </div>
@@ -149,50 +197,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
         </div>
         <Guia itens={GUIAS.ishikawa} />
         <div className="grid gap-3 lg:grid-cols-2">
-          {CATEGORIAS_6M.map((c) => {
-            const l = ish[c.id] ?? []
-            const outras = l.filter((x) => !c.perguntas.some((g) => g.causa === x.texto))
-            const linha = (texto: string, pergunta: string | null) => {
-              const sel = l.find((x) => x.texto === texto)
-              return (
-                <li key={texto} className={`grid gap-1 rounded-lg px-2 py-1.5 ${sel ? (sel.principal ? 'bg-laranja/15' : 'bg-superficie') : ''}`}>
-                  <label className="flex items-start gap-2 text-xs">
-                    <input type="checkbox" checked={!!sel} onChange={() => (pergunta === null ? set({ ishikawa: { ...ish, [c.id]: l.filter((x) => x.texto !== texto) } }) : alternar(c.id, texto))} className="mt-0.5 accent-[var(--cor-laranja)]" />
-                    <span><span className={sel ? 'font-semibold' : ''}>{texto}</span>{pergunta && <span className="block text-[11px] text-suave">{pergunta}</span>}</span>
-                  </label>
-                  {sel && (
-                    <div className="flex flex-wrap items-center gap-2 pl-6 text-[11px]">
-                      {(Object.keys(GUT) as (keyof typeof GUT)[]).map((k) => (
-                        <label key={k} title={GUT[k].ajuda} className="flex items-center gap-1 text-suave">{GUT[k].rotulo}
-                          <select value={sel[k] ?? (k === 'g' ? { alto: 5, medio: 3, baixo: 1 }[sel.impacto ?? 'medio'] : 3)} onChange={(e) => mudar(c.id, texto, { [k]: Number(e.target.value) })}
-                            aria-label={`${GUT[k].rotulo} de ${texto}: ${GUT[k].ajuda}`} className="rounded border border-borda bg-fundo px-1 py-0.5 text-texto">
-                            {[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}
-                          </select>
-                        </label>
-                      ))}
-                      <span className={`font-bold ${faixaGut(notaGut(sel)).cor}`}>nota {notaGut(sel)} · {faixaGut(notaGut(sel)).rotulo}</span>
-                      <button type="button" aria-pressed={sel.principal} onClick={() => mudar(c.id, texto, { principal: !sel.principal })}
-                        className={`rounded-full border px-2 py-0.5 ${sel.principal ? 'border-laranja text-laranja' : 'border-borda text-suave'}`}>★ principal</button>
-                    </div>
-                  )}
-                </li>
-              )
-            }
-            return (
-              <fieldset key={c.id} className="grid content-start gap-2 rounded-xl border border-borda bg-superficie-2 p-3">
-                <legend className="px-1 text-sm font-semibold">{c.titulo} <span className="font-normal text-suave">· {c.guia}{l.length ? ` · ${l.length} marcada(s)` : ''}</span></legend>
-                <ul className="grid gap-0.5">
-                  {c.perguntas.map((g) => linha(g.causa, g.q))}
-                  {outras.map((x) => linha(x.texto, null))}
-                </ul>
-                <div className="flex gap-2">
-                  <input value={nova[c.id] ?? ''} onChange={(e) => setNova({ ...nova, [c.id]: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCausa(c.id) } }}
-                    aria-label={`Outra causa em ${c.titulo}`} placeholder="Outra causa, com as palavras da equipe" className={`${campo} flex-1 py-1.5 text-xs`} />
-                  <button type="button" onClick={() => addCausa(c.id)} className="rounded-lg border border-borda px-3 text-xs hover:border-laranja">+</button>
-                </div>
-              </fieldset>
-            )
-          })}
+          {CATEGORIAS_6M.map((c) => <Categoria key={c.id} c={c} l={ish[c.id] ?? VAZIO} alternar={alternar} mudar={mudar} addCausa={addCausa} />)}
         </div>
         <p className="text-[11px] text-suave">Nota GUT = gravidade × urgência × tendência (1 a 125). {(Object.values(GUT)).map((x) => `${x.rotulo}: ${x.ajuda}`).join(' · ')}</p>
         {dx.ranking.length > 0 && (

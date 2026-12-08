@@ -131,8 +131,9 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
       <section aria-labelledby="t-sim-comp" className={`${card} p-4 sm:p-6`}>
         <h2 id="t-sim-comp" className="text-lg font-bold">Simulador de compensação</h2>
         <p className="mb-4 text-sm text-suave">E se todos com saldo até um limite de horas folgassem até zerar o banco? Veja o impacto na meta, no passivo e na equipe, cenário a cenário.</p>
-        <SimuladorCompensacao dados={(dist ?? { setores: [], pessoas: [], total_pessoas: 0 }) as { setores: string[]; pessoas: [number, number, number][]; total_pessoas: number }}
-          horas={r.horas} alvo={ritmo.alvo} mes={nomeMes} />
+        <SimuladorCompensacao dados={(dist ?? { setores: [], pessoas: [], total_pessoas: 0 }) as { setores: string[]; setor_ids?: number[]; pessoas: [number, number, number, number?][]; total_pessoas: number }}
+          horas={r.horas} alvo={ritmo.alvo} mes={nomeMes} podeDecidir={['mestre', 'diretor'].includes(ctx.perfil?.papel ?? '')}
+          prazoPadrao={new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10)} />
       </section>
 
       <section aria-labelledby="t-cap" className={`${card} p-4 sm:p-6`}>

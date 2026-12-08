@@ -38,7 +38,7 @@ export default async function RelatorioPlano({ params }: { params: Promise<{ id:
         <header className="border-b border-borda pb-4">
           <p className="text-sm font-bold text-laranja">Cargavia · Relatório do plano de revisão de processos</p>
           <h1 className="mt-1 text-2xl font-bold">{d.setor}</h1>
-          <p className="text-sm text-suave">Gestor: {d.gestor} · pedido em {dataCurta(d.criado_em.slice(0, 10))} · {p.enviado_em ? `enviado em ${dataCurta(p.enviado_em.slice(0, 10))}` : 'rascunho'} · situação: {STATUS[d.status]?.rotulo ?? d.status}</p>
+          <p className="text-sm text-suave">Respondido por: <strong className="text-texto">{(p.enviado_por ?? p.preenchido_por)?.nome ?? d.gestor}</strong>{p.preenchido_por && p.enviado_por && p.preenchido_por.id !== p.enviado_por.id ? ` (começado por ${p.preenchido_por.nome})` : ''}{p.atualizado_por && p.atualizado_por.id !== (p.enviado_por ?? p.preenchido_por)?.id ? ` · última atualização por ${p.atualizado_por.nome}` : ''} · pedido em {dataCurta(d.criado_em.slice(0, 10))} · {p.enviado_em ? `enviado em ${dataCurta(p.enviado_em.slice(0, 10))}` : 'rascunho'} · situação: {STATUS[d.status]?.rotulo ?? d.status}</p>
         </header>
 
         <section aria-labelledby="t-res" className="grid gap-3">

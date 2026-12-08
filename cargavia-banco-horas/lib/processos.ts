@@ -124,7 +124,8 @@ export function scoreProblema(ish: Record<string, Causa[]> | undefined) {
   return notas.length ? Math.round((notas.reduce((t, n) => t + n, 0) / notas.length / 125) * 100) : 0
 }
 export const faixaScore = (s: number) => (s >= 50 ? { rotulo: 'Crítico', cor: 'text-ruim' } : s >= 25 ? { rotulo: 'Em atenção', cor: 'text-alerta' } : { rotulo: 'Controlado', cor: 'text-bom' })
-export type Avaliacao = { data: string; score: number; banco: number | null; comentario: string; resolvido?: boolean }
+export type Avaliacao = { data: string; score: number; banco: number | null; comentario: string; resolvido?: boolean; por?: string }
+export type Quem = { id: string; nome: string } | null
 
 // Perguntas que guiam cada etapa do plano
 export const GUIAS = {
@@ -153,7 +154,7 @@ export type ItemDiagnostico = { id: string; verificado: boolean; problema: boole
 // Ação no formato 5W2H: o quê, por quê, onde, quem, quando, como, quanto
 export type AcaoPlano = {
   o_que: string; tipo: string; responsavel: string; prazo: string; horas_mes: number; status: keyof typeof STATUS_ACAO
-  por_que?: string; onde?: string; como?: string; custo?: number
+  por_que?: string; onde?: string; como?: string; custo?: number; atualizado_por?: string
   // Redistribuição: de quem sai e, para cada demanda, quem assume
   de?: Pessoa | null
   para?: Pessoa | null
@@ -202,6 +203,8 @@ export type PlanoProcessos = {
   indicadores?: string; riscos?: string
   meta_pct: number; reavaliacao: string; enviado_em?: string | null; atualizado_em?: string | null
   avaliacoes?: Avaliacao[]; proxima_avaliacao?: string | null; resolvido_em?: string | null; score?: number
+  // Quem respondeu (pode haver mais de um gestor no setor); gravado pelo banco
+  preenchido_por?: Quem; enviado_por?: Quem; atualizado_por?: Quem
 }
 export const ishikawaVazio = (): Record<string, Causa[]> => Object.fromEntries(CATEGORIAS_6M.map((c) => [c.id, []]))
 

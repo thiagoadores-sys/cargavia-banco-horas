@@ -1,7 +1,10 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useTransition } from 'react'
+import { aceitarCenarios, type Retorno } from '@/app/actions/extra'
+import { mudarCenarios, useCenarios } from '@/lib/cenarios'
 
-type Dados = { setores: string[]; pessoas: [number, number, number][]; total_pessoas: number }
+// pessoas: [horas, valor, índice do setor, id do colaborador], em ordem crescente de horas
+type Dados = { setores: string[]; setor_ids?: number[]; pessoas: [number, number, number, number?][]; total_pessoas: number }
 const LIMITES = [4, 8, 16, 24, 40, 60, 80, 100, 150, 200]
 const JORNADA = 8
 const n0 = (v: number) => Math.round(v).toLocaleString('pt-BR')
@@ -9,9 +12,10 @@ const pc = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFraction
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 
 // Simulador: compensar (zerar) o banco de todos que têm até X horas
-export function SimuladorCompensacao({ dados, horas, alvo, mes }: { dados: Dados; horas: number; alvo: number; mes: string }) {
+export function SimuladorCompensacao({ dados, horas, alvo, mes, podeDecidir = false, prazoPadrao }: { dados: Dados; horas: number; alvo: number; mes: string; podeDecidir?: boolean; prazoPadrao: string }) {
   const max = Math.ceil(Math.max(8, ...dados.pessoas.map((p) => p[0])))
-  const [x, setX] = useState(24)
+  const { limite: x, pct } = useCenarios()
+  const setX = (v: number) => mudarCenarios({ limite: v })
   const precisa = Math.max(0, horas - alvo)
   const cenario = (lim: number) => {
     let n = 0, h = 0, v = 0
@@ -91,7 +95,92 @@ export function SimuladorCompensacao({ dados, horas, alvo, mes }: { dados: Dados
           )}
         </div>
       </div>
+      <Combinar dados={dados} horas={horas} alvo={alvo} x={x} pct={pct} podeDecidir={podeDecidir} prazoPadrao={prazoPadrao} />
       <p className="text-xs text-neutro">Simulação sobre o saldo da semana selecionada, sem considerar novas horas que entrarem até o fim do mês. O passivo usa o valor real de cada pessoa pela sua convenção.</p>
     </div>
+  )
+}
+
+// Os dois cenários juntos: quem tem até X h zera o banco; quem está no Top 100 (e não foi zerado) compensa P% do saldo.
+// Cada pessoa conta uma vez só, mesmo estando nos dois cenários.
+function Combinar({ dados, horas, alvo, x, pct, podeDecidir, prazoPadrao }: { dados: Dados; horas: number; alvo: number; x: number; pct: number; podeDecidir: boolean; prazoPadrao: string }) {
+  const [usarA, setA] = useState(true)
+  const [usarB, setB] = useState(true)
+  const [prazo, setPrazo] = useState(prazoPadrao)
+  const [res, setRes] = useState<Retorno>(null)
+  const [pend, iniciar] = useTransition()
+  const N = dados.pessoas.length
+  const inicioTop = Math.max(0, N - 100)
+  const calc = (a: boolean, b: boolean) => {
+    let n = 0, h = 0, v = 0, ambos = 0
+    const porSetor = new Map<number, { colabs: number[]; base: number; comp: number }>()
+    dados.pessoas.forEach((p, i) => {
+      const zera = a && p[0] <= x, topo = b && i >= inicioTop
+      if (!zera && !topo) return
+      if (zera && topo) ambos++
+      const c = zera ? p[0] : p[0] * (pct / 100)
+      n++; h += c; v += p[0] ? p[1] * (c / p[0]) : 0
+      const sid = dados.setor_ids?.[p[2]]
+      if (sid !== undefined && p[3] !== undefined) {
+        const g = porSetor.get(sid) ?? { colabs: [], base: 0, comp: 0 }
+        g.colabs.push(p[3]); g.base += p[0]; g.comp += c; porSetor.set(sid, g)
+      }
+    })
+    return { n, h, v, ambos, novo: horas - h, porSetor }
+  }
+  const linhas = useMemo(() => [
+    { id: 'A', rot: `Só compensar quem tem até ${n0(x)} h`, ...calc(true, false) },
+    { id: 'B', rot: `Só o Top 100 compensando ${pct}% do saldo`, ...calc(false, true) },
+    { id: 'AB', rot: 'Os dois juntos', ...calc(true, true) },
+  ], [dados, x, pct, horas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const escolhido = usarA && usarB ? linhas[2] : usarA ? linhas[0] : usarB ? linhas[1] : null
+  const semIds = !dados.setor_ids
+
+  const aceitar = () => {
+    if (!escolhido) return
+    const regras = [usarA && `zerar o banco de quem tem até ${n0(x)} h`, usarB && `compensar ${pct}% do saldo de quem está no Top 100`].filter(Boolean).join(' e ')
+    const grupos = [...escolhido.porSetor.entries()].map(([setor, g]) => ({ setor, colabs: g.colabs, meta: g.base ? g.comp / g.base : 0 }))
+    if (!confirm(`Aceitar o cenário e notificar ${grupos.length} gestor(es) de setor, com ${escolhido.n.toLocaleString('pt-BR')} pessoa(s)?`)) return
+    iniciar(async () => setRes(await aceitarCenarios(grupos, {
+      titulo: usarA && usarB ? 'Compensar banco: até ' + n0(x) + ' h + Top 100' : usarA ? `Compensar banco de quem tem até ${n0(x)} h` : `Compensar ${pct}% do banco do Top 100`,
+      descricao: `Cenário aprovado no painel: ${regras}. Programe as folgas das pessoas listadas até o prazo.`, prazo,
+    })))
+  }
+
+  return (
+    <section aria-labelledby="t-comb" className="grid gap-3 rounded-2xl border border-laranja/60 bg-laranja/5 p-4">
+      <h3 id="t-comb" className="text-base font-bold">Combinar com o “E se…?” (Top 100) e decidir</h3>
+      <p className="text-xs text-suave">O percentual do Top 100 é o mesmo do simulador “E se…?” acima. Quem está nos dois cenários conta uma vez só (zera o banco).</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase text-suave"><tr className="border-b border-borda"><th className="py-1.5 pr-3">Cenário</th><th className="pr-3">Pessoas</th><th className="pr-3">Horas compensadas</th><th className="pr-3">Banco depois</th><th className="pr-3">Passivo evitado</th><th>Meta</th></tr></thead>
+          <tbody>
+            {linhas.map((l) => (
+              <tr key={l.id} className={`border-b border-borda/60 ${escolhido?.id === l.id ? 'bg-laranja/10 font-semibold' : ''}`}>
+                <td className="py-1.5 pr-3">{l.rot}{l.id === 'AB' && l.ambos > 0 && <span className="block text-[11px] font-normal text-suave">{n0(l.ambos)} pessoa(s) estão nos dois</span>}</td>
+                <td className="pr-3 tabular-nums">{n0(l.n)}</td><td className="pr-3 tabular-nums">{n0(l.h)} h</td>
+                <td className="pr-3 tabular-nums">{n0(l.novo)} h</td><td className="pr-3 tabular-nums">{brl(l.v)}</td>
+                <td className={l.novo <= alvo ? 'text-bom' : 'text-ruim'}>{l.novo <= alvo ? '✔ bate' : `faltam ${n0(l.novo - alvo)} h`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {podeDecidir && (
+        <div className="flex flex-wrap items-end gap-3">
+          <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="sr-only">Cenários a aceitar</legend>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={usarA} onChange={() => setA(!usarA)} className="h-4 w-4 accent-[var(--cor-laranja)]" />Até {n0(x)} h</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={usarB} onChange={() => setB(!usarB)} className="h-4 w-4 accent-[var(--cor-laranja)]" />Top 100 ({pct}%)</label>
+          </fieldset>
+          <label className="grid gap-1 text-xs text-suave">Prazo para as folgas<input type="date" value={prazo} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setPrazo(e.target.value)} className="rounded-lg border border-borda bg-fundo px-3 py-2 text-sm text-texto" /></label>
+          <button type="button" onClick={aceitar} disabled={!escolhido || !escolhido.n || pend || semIds}
+            className="min-h-11 rounded-xl bg-laranja px-4 text-sm font-bold text-black disabled:opacity-50">
+            {pend ? 'Enviando…' : escolhido ? `Aceitar e notificar gestores (${n0(escolhido.n)} pessoas)` : 'Marque ao menos um cenário'}
+          </button>
+        </div>
+      )}
+      {res?.erro && <p role="alert" className="text-sm text-ruim">{res.erro}</p>}
+      {res?.ok && <p role="status" className="text-sm text-bom">{res.ok}</p>}
+    </section>
   )
 }

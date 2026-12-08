@@ -9,9 +9,9 @@ export type Perfil = { id: string; nome: string; email: string; papel: Papel; is
 // cache(): o menu e a página da mesma requisição reaproveitam a mesma consulta.
 export const perfilAtual = cache(async function perfilAtual() {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Login conferido pela assinatura do token (sem ida ao servidor de autenticação)
+  const { data: claims } = await supabase.auth.getClaims()
+  const user = claims?.claims?.sub ? { id: claims.claims.sub as string } : null
   if (!user) redirect('/login')
   const { data } = await supabase.from('perfis').select('id, nome, email, papel, is_admin, setor_ids').eq('id', user.id).single()
   return { supabase, perfil: data as Perfil }

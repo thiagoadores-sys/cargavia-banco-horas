@@ -21,9 +21,14 @@ export async function carregarDecisoes(sb: SB, filtro?: { id?: string; status?: 
     pessoas.length ? sb.rpc('f_nomes', { p_ids: pessoas }) : Promise.resolve({ data: [] }),
     sb.rpc('semana_atual'),
   ])
-  const banco = colabs.length
-    ? (await sb.from('banco_horas').select('colaborador_id, setor_id, horas').eq('semana_id', semana.data).in('colaborador_id', colabs)).data ?? []
-    : []
+  const [bq, cq] = colabs.length
+    ? await Promise.all([
+        sb.from('banco_horas').select('colaborador_id, setor_id, horas').eq('semana_id', semana.data).in('colaborador_id', colabs),
+        sb.from('colaboradores').select('id, nome, funcao').in('id', colabs),
+      ])
+    : [{ data: [] }, { data: [] }]
+  const banco = bq.data ?? []
+  const colabNome = new Map(((cq.data ?? []) as { id: number; nome: string; funcao: string | null }[]).map((c) => [c.id, c]))
   const setorBanco = new Map<number, number>()
   for (const sid of setorIds) {
     if (decisoes.some((d) => d.setor_id === sid && d.colaborador_ids.length === 0)) {
@@ -44,6 +49,8 @@ export async function carregarDecisoes(sb: SB, filtro?: { id?: string; status?: 
       ...d, meta_reducao: Number(d.meta_reducao), banco_inicial: ini, banco_atual: atual,
       variacao_atual: ini ? (atual - ini) / ini : 0,
       medicao: ultima.get(d.id) ?? null, setor: setorNome.get(d.setor_id) ?? `Setor ${d.setor_id}`,
+      // Todas as pessoas que a decisão envolve, com o saldo atual (maior primeiro)
+      envolvidos: d.colaborador_ids.map((c) => ({ id: c, nome: colabNome.get(c)?.nome ?? `#${c}`, funcao: colabNome.get(c)?.funcao ?? '', horas: horasDe.get(c) ?? 0 })).sort((a, b) => b.horas - a.horas),
       gestor: d.gestor_id ? nome.get(d.gestor_id) ?? '—' : 'sem gestor', criador: d.criado_por ? nome.get(d.criado_por) ?? '—' : '—',
     }
   })

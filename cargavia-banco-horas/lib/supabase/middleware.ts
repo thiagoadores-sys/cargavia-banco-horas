@@ -34,9 +34,10 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Verifica o login pela assinatura do token, sem ir ao servidor de autenticação a cada clique
+  // (o Supabase renova a sessão quando o token expira)
+  const { data: claims } = await supabase.auth.getClaims()
+  const user = claims?.claims?.sub ? { id: claims.claims.sub as string } : null
   const path = request.nextUrl.pathname
   // Ao redirecionar, leva junto os cookies de sessão renovados (senão o login "cai")
   const redirecionar = (destino: string) => {
@@ -52,8 +53,15 @@ export async function updateSession(request: NextRequest) {
     return PUBLICAS.includes(path) ? response : redirecionar('/login')
   }
 
-  const { data: perfil } = await supabase.from('perfis').select('deve_trocar_senha').eq('id', user.id).single()
-  const deveTrocar = perfil?.deve_trocar_senha ?? true
+  // "Precisa trocar a senha?" fica guardado por 10 minutos depois de confirmado que não precisa
+  const CK = 'cv_senha_ok'
+  let deveTrocar: boolean
+  if (request.cookies.get(CK)?.value === user.id) deveTrocar = false
+  else {
+    const { data: perfil } = await supabase.from('perfis').select('deve_trocar_senha').eq('id', user.id).single()
+    deveTrocar = perfil?.deve_trocar_senha ?? true
+    if (!deveTrocar) response.cookies.set(CK, user.id, { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 600 })
+  }
 
   if (path === '/auth/callback' || path === '/redefinir-senha' || path === '/') return response
   if (deveTrocar && path !== '/trocar-senha') return redirecionar('/trocar-senha')
