@@ -1,7 +1,7 @@
 'use client'
 import { useActionState, useState, useTransition } from 'react'
 import { reavaliarPlano, salvarPlanoProcessos, type Retorno } from '@/app/actions/fluxo'
-import { APOIOS, CATEGORIAS_6M, CONCENTRACAO, GUIAS, GUT, ROTEIRO, diagnosticar, faixaGut, faixaScore, notaGut, opcoesAcao, permiteRedistribuir, scoreProblema, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type Pessoa, type PlanoProcessos } from '@/lib/processos'
+import { APOIOS, CATEGORIAS_6M, CONCENTRACAO, GUIAS, GUT, ROTEIRO, acaoCompleta, diagnosticar, faixaGut, faixaScore, faltaNaAcao, notaGut, opcoesAcao, permiteRedistribuir, scoreProblema, STATUS_ACAO, TIPOS_ACAO, ishikawaVazio, progresso, type AcaoPlano, type Causa, type Pessoa, type PlanoProcessos } from '@/lib/processos'
 import { campo } from '@/lib/ui'
 
 const b = 'inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:opacity-50'
@@ -66,8 +66,6 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
   const tit = 'text-sm font-bold'
   const pr = p.problema ?? { descricao: '', onde: '', quando: '', impacto: '' }
   const rot = (m: Membro) => `${m.nome} · ${m.funcao} · ${Math.round(m.horas)} h`
-  const redOk = (a: AcaoPlano) => permiteRedistribuir(a.por_que) && !!a.de && ((a.demandas ?? []).length > 0 ? (a.demandas ?? []).every((d) => d.texto.trim() && d.para) : !!a.para)
-  const acaoOk = (a: AcaoPlano) => a.o_que.trim() && a.responsavel.trim() && a.prazo && (a.tipo !== 'Redistribuir tarefa' || redOk(a))
   const score = scoreProblema(ish)
   const temAcao = (cat: string, texto: string, acao: string) => p.acoes.some((a) => a.o_que === acao && a.por_que === `${cat}: ${texto}`)
   const marcarAcao = (cat: string, texto: string, o: { acao: string; tipo: string }) => {
@@ -75,7 +73,17 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
     if (temAcao(cat, texto, o.acao)) set({ acoes: p.acoes.filter((a) => !(a.o_que === o.acao && a.por_que === por)) })
     else set({ acoes: [...p.acoes.filter((a) => a.o_que.trim()), { ...acaoVazia(prazo), o_que: o.acao, tipo: o.tipo, por_que: por, demandas: o.tipo === 'Redistribuir tarefa' ? [{ texto: '', para: null }] : [] }] })
   }
-  const nCheck = [causas.length >= 3, (p.causa_raiz ?? '').trim(), p.acoes.length > 0 && p.acoes.every(acaoOk), p.meta_pct > 0 && p.reavaliacao].filter(Boolean).length
+  const porquesResp = (p.porques ?? []).filter((x) => x.trim()).length
+  const causasSemAcao = dx.ranking.filter((r) => !p.acoes.some((a) => a.o_que.trim() && a.por_que === `${r.cat}: ${r.texto}`))
+  const completas = p.acoes.filter((a) => a.o_que.trim() && acaoCompleta(a)).length
+  const regras = [
+    { ok: causas.length >= 1, txt: 'ao menos 1 causa na espinha de peixe' },
+    { ok: porquesResp >= 3, txt: `ao menos 3 dos 5 porquês (${porquesResp} respondidos)` },
+    { ok: causas.length > 0 && causasSemAcao.length === 0, txt: `1 ação marcada para cada causa${causasSemAcao.length ? ` (faltam ${causasSemAcao.length})` : ''}` },
+    { ok: completas >= 1, txt: 'ao menos 1 ação preenchida (quem e quando)' },
+    { ok: p.meta_pct > 0 && !!p.reavaliacao, txt: 'meta e data de reavaliação' },
+  ]
+  const nCheck = regras.filter((r) => r.ok).length
 
   return (
     <form action={acao} className="grid gap-4">
@@ -126,7 +134,13 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
           </section>
         )
       })()}
-      {!enviado && <p className="text-xs text-suave">Pronto para enviar: <strong className={nCheck === 4 ? 'text-bom' : 'text-texto'}>{nCheck} de 4 etapas</strong> (espinha de peixe com 3 causas ou mais, causa raiz, ações e meta). Score do problema: <strong className={faixaScore(score).cor}>{score} · {faixaScore(score).rotulo}</strong>.</p>}
+      {!enviado && (
+        <div className="grid gap-1 rounded-xl border border-borda bg-superficie p-3 text-xs">
+          <p>Para enviar: <strong className={nCheck === regras.length ? 'text-bom' : 'text-texto'}>{nCheck} de {regras.length} requisitos</strong> · Score do problema: <strong className={faixaScore(score).cor}>{score} · {faixaScore(score).rotulo}</strong></p>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">{regras.map((r) => <li key={r.txt} className={r.ok ? 'text-bom' : 'text-suave'}>{r.ok ? '✔' : '○'} {r.txt}</li>)}</ul>
+          {prog.pendentes > 0 && <p className="text-alerta">{prog.pendentes} ação(ões) ficarão pendentes de detalhamento: dá para enviar e completar depois.</p>}
+        </div>
+      )}
 
       <section className={passo}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -227,6 +241,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
         <Guia itens={GUIAS.porques} />
         {prioritaria ? <p className="text-xs">Partindo da causa prioritária: <strong>{prioritaria.texto}</strong> <span className="text-suave">({prioritaria.cat} · nota {prioritaria.nota})</span></p>
           : <p className="text-xs text-alerta">Marque as causas na espinha de peixe para começar.</p>}
+        <p className={`text-xs ${porquesResp >= 3 ? 'text-bom' : 'text-suave'}`}>{porquesResp} de 5 respondidos · mínimo 3</p>
         <ol className="grid gap-2">
           {(p.porques ?? []).map((q, i) => {
             const anterior = i === 0 ? (prioritaria?.texto ?? 'o problema') : (p.porques ?? [])[i - 1]
@@ -236,7 +251,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
             )
           })}
         </ol>
-        <label className="grid gap-1 text-xs font-semibold text-texto">Causa raiz definida * <span className="font-normal text-suave">· se resolvermos isso, o problema volta?</span><textarea value={p.causa_raiz ?? ''} onChange={(e) => set({ causa_raiz: e.target.value })} rows={2} className={campo} placeholder="Ex.: a conciliação depende de uma única pessoa e só começa depois que o financeiro fecha, no último dia útil." /></label>
+        <label className="grid gap-1 text-xs font-semibold text-texto">Causa raiz <span className="font-normal text-suave">· se resolvermos isso, o problema volta? Em branco, vale o último porquê respondido.</span><textarea value={p.causa_raiz ?? ''} onChange={(e) => set({ causa_raiz: e.target.value })} rows={2} className={campo} placeholder="Ex.: a conciliação depende de uma única pessoa e só começa depois que o financeiro fecha, no último dia útil." /></label>
       </section>
 
       <section className={passo}>
@@ -250,6 +265,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
             {dx.ranking.map((r) => (
               <fieldset key={r.cat + r.texto} className={`grid content-start gap-1 rounded-xl border p-3 ${r.principal || r === dx.ranking[0] ? 'border-laranja/50' : 'border-borda'} bg-superficie-2`}>
                 <legend className="px-1 text-xs font-semibold">{r.texto} <span className={`font-normal ${faixaGut(r.nota).cor}`}>· nota {r.nota}</span> <span className="font-normal text-suave">· {r.cat}</span></legend>
+                {causasSemAcao.includes(r) && <p className="text-[11px] font-semibold text-alerta">Marque ao menos 1 ação para esta causa.</p>}
                 {opcoesAcao(r.catId, r.texto).map((o) => (
                   <label key={o.acao} className="flex items-start gap-2 rounded px-1 py-1 text-xs hover:bg-superficie">
                     <input type="checkbox" checked={temAcao(r.cat, r.texto, o.acao)} onChange={() => marcarAcao(r.cat, r.texto, o)} className="mt-0.5 accent-[var(--cor-laranja)]" />
@@ -264,7 +280,7 @@ export function PlanoProcessosForm({ id, inicial, pedidos, pessoas, equipe, meta
         <div className="grid gap-3">
           {p.acoes.map((a, i) => (
             <fieldset key={i} className="grid gap-2 rounded-xl border border-borda bg-superficie-2 p-3 sm:grid-cols-6">
-              <legend className="px-1 text-xs font-semibold text-suave">Ação {i + 1}</legend>
+              <legend className="px-1 text-xs font-semibold text-suave">Ação {i + 1}{a.o_que.trim() && !acaoCompleta(a) ? <span className="ml-2 rounded bg-alerta/15 px-1.5 text-alerta">pendente: falta {faltaNaAcao(a).join(', ') || 'detalhar'}</span> : a.o_que.trim() ? <span className="ml-2 rounded bg-bom/15 px-1.5 text-bom">preenchida</span> : null}</legend>
               <label className="grid gap-1 text-xs text-suave sm:col-span-4">O quê *<input value={a.o_que} onChange={(e) => ac(i, { o_que: e.target.value })} placeholder="Qual ação concreta elimina a causa? Ex.: treinar um backup na conciliação" className={campo} /></label>
               <label className="grid gap-1 text-xs text-suave sm:col-span-2">Tipo
                 <select value={a.tipo} onChange={(e) => ac(i, { tipo: e.target.value })} className={campo}>{TIPOS_ACAO.filter((t) => t !== 'Redistribuir tarefa' || permiteRedistribuir(a.por_que) || a.tipo === t).map((t) => <option key={t}>{t}</option>)}</select>

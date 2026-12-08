@@ -209,10 +209,22 @@ export const ishikawaVazio = (): Record<string, Causa[]> => Object.fromEntries(C
 export function pedidos(descricao: string) {
   return ROTEIRO.filter((r) => descricao.split('\n').some((l) => l.replace(/^•\s*/, '').trim() === r.titulo)).map((r) => r.id as string)
 }
+// Ação preenchida: o quê, quem e quando (e, na redistribuição, de quem sai e quem assume cada demanda).
+// Marcada mas sem esses dados = pendente de detalhamento.
+export function acaoCompleta(a: AcaoPlano) {
+  if (!a.o_que.trim() || !a.responsavel.trim() || !a.prazo) return false
+  if (a.tipo !== 'Redistribuir tarefa') return true
+  const dem = a.demandas ?? []
+  return permiteRedistribuir(a.por_que) && !!a.de && (dem.length > 0 ? dem.every((d) => d.texto.trim() && d.para) : !!a.para)
+}
+export const faltaNaAcao = (a: AcaoPlano) => [!a.responsavel.trim() && 'quem', !a.prazo && 'quando',
+  a.tipo === 'Redistribuir tarefa' && !acaoCompletaRed(a) && 'demandas e quem assume'].filter(Boolean) as string[]
+const acaoCompletaRed = (a: AcaoPlano) => { const dem = a.demandas ?? []; return !!a.de && (dem.length > 0 ? dem.every((d) => d.texto.trim() && d.para) : !!a.para) }
 export function progresso(p: PlanoProcessos | null | undefined) {
-  const acoes = p?.acoes ?? []
+  const acoes = (p?.acoes ?? []).filter((a) => a.o_que.trim())
   const feitas = acoes.filter((a) => a.status === 'feito').length
+  const pendentes = acoes.filter((a) => !acaoCompleta(a)).length
   const horas = acoes.reduce((t, a) => t + (Number(a.horas_mes) || 0), 0)
   const custo = acoes.reduce((t, a) => t + (Number(a.custo) || 0), 0)
-  return { total: acoes.length, feitas, horas, custo, pct: acoes.length ? feitas / acoes.length : 0 }
+  return { total: acoes.length, feitas, pendentes, horas, custo, pct: acoes.length ? feitas / acoes.length : 0 }
 }

@@ -1,4 +1,4 @@
-import { CATEGORIAS_6M, ROTEIRO, diagnosticar, faixaGut, faixaScore, notaGut, scoreProblema, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
+import { CATEGORIAS_6M, ROTEIRO, acaoCompleta, diagnosticar, faixaGut, faixaScore, notaGut, scoreProblema, STATUS_ACAO, progresso, type PlanoProcessos } from '@/lib/processos'
 import { dataCurta } from '@/lib/fluxo'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -66,7 +66,7 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
         )
       })()}
       <div className="grid gap-2 sm:grid-cols-4">
-        {[['Andamento', `${prog.feitas} de ${prog.total} ações`], ['Horas/mês evitadas', `${prog.horas.toLocaleString('pt-BR')} h`], ['Investimento', brl(prog.custo)], ['Meta', `−${p.meta_pct}% até ${p.reavaliacao ? dataCurta(p.reavaliacao) : '—'}`]].map(([t, v]) => (
+        {[['Andamento', `${prog.feitas} de ${prog.total} ações${prog.pendentes ? ` · ${prog.pendentes} pendentes` : ''}`], ['Horas/mês evitadas', `${prog.horas.toLocaleString('pt-BR')} h`], ['Investimento', brl(prog.custo)], ['Meta', `−${p.meta_pct}% até ${p.reavaliacao ? dataCurta(p.reavaliacao) : '—'}`]].map(([t, v]) => (
           <div key={t} className="rounded-lg bg-superficie-2 p-2"><p className="text-[11px] text-suave">{t}</p><p className="font-bold">{v}</p></div>
         ))}
       </div>
@@ -117,7 +117,7 @@ export function PlanoProcessosVisao({ p }: { p: PlanoProcessos }) {
                   : a.de && a.para && <span className="block font-normal">{a.de.nome} <span className="text-ruim">{Math.round(a.de.horas)} h</span> → {a.para.nome} <span className="text-bom">{Math.round(a.para.horas)} h</span></span>}</td><td className="pr-2">{a.por_que || '—'}</td><td className="pr-2">{a.onde || '—'}</td>
                 <td className="pr-2">{a.responsavel}</td><td className="pr-2">{a.prazo ? dataCurta(a.prazo) : '—'}</td><td className="pr-2">{a.como || '—'}</td>
                 <td className="pr-2">{a.custo ? brl(a.custo) : '—'}</td><td className="pr-2">{a.horas_mes || '—'}</td>
-                <td className={a.status === 'feito' ? 'text-bom' : a.status === 'andamento' ? 'text-alerta' : 'text-suave'}>{STATUS_ACAO[a.status]}</td>
+                <td className={!acaoCompleta(a) ? 'font-semibold text-alerta' : a.status === 'feito' ? 'text-bom' : a.status === 'andamento' ? 'text-alerta' : 'text-suave'}>{acaoCompleta(a) ? STATUS_ACAO[a.status] : 'Pendente de detalhamento'}</td>
               </tr>))}</tbody>
           </table>
         </div>
