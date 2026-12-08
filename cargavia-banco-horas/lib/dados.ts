@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { perfilAtual } from '@/lib/perfil'
 import { createClient } from '@/lib/supabase/server'
 
 // ---------- Tipos dos retornos das funções do banco ----------
@@ -79,14 +80,10 @@ export const texto = (v: string | string[] | undefined, permitidos: string[], pa
 
 // Carrega usuário, opções de filtro (já limitadas pelo escopo) e filtros da URL
 export async function contexto(sp: SP) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
+  const { supabase, perfil: p0 } = await perfilAtual()
+  const perfil = { data: p0 }
 
-  const [perfil, semanas, setores, unidades, diretorias] = await Promise.all([
-    supabase.from('perfis').select('nome, email, papel, is_admin').eq('id', user.id).single(),
+  const [semanas, setores, unidades, diretorias] = await Promise.all([
     supabase.from('semanas').select('id, rotulo, competencia, inicio, fim').order('id'),
     supabase.from('setores').select('id, nome, unidade_id, diretoria_id').order('nome'),
     supabase.from('unidades').select('id, nome').order('id'),

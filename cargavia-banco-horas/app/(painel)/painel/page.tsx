@@ -24,16 +24,19 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
   if (ctx.semAcesso) return <>{barra}<Vazio texto="Seu usuário ainda não tem escopo de acesso." /></>
 
   const f = ctx.filtros
-  const [r, evo, ...porUnidade] = await Promise.all([
+  // Tudo em paralelo; a evolução das unidades vem numa consulta só
+  const [r, evo, { data: eu }, { data: dist }] = await Promise.all([
     resumo(ctx.supabase, f),
     evolucao(ctx.supabase, f),
-    ...ctx.unidades.map((u) => evolucao(ctx.supabase, { ...f, unidade: u.id, setor: null })),
-  ])
-  if (!r) return <>{barra}<Vazio texto="Sem dados para esta seleção." /></>
-  const [total, { data: dist }] = await Promise.all([
-    evolucao(ctx.supabase, { ...f, unidade: null, setor: null }),
+    ctx.supabase.rpc('f_evolucao_unidades', { p_diretoria: f.diretoria }),
     ctx.supabase.rpc('f_distribuicao_banco', { p_semana: f.semana, p_unidade: f.unidade, p_diretoria: f.diretoria, p_setor: f.setor }),
   ])
+  if (!r) return <>{barra}<Vazio texto="Sem dados para esta seleção." /></>
+  const linhasU = ((eu ?? []) as { unidade_id: number; semana_id: number; horas: number }[])
+  const porUnidade = ctx.unidades.map((u) => linhasU.filter((x) => x.unidade_id === u.id).map((x) => ({ semana_id: x.semana_id, horas: Number(x.horas) })))
+  const somaSemana = new Map<number, number>()
+  for (const x of linhasU) somaSemana.set(x.semana_id, (somaSemana.get(x.semana_id) ?? 0) + Number(x.horas))
+  const total = [...somaSemana.entries()].sort((a, b) => a[0] - b[0]).map(([semana_id, horas]) => ({ semana_id, horas }))
 
   const extra = r as unknown as { semana_inicio_mes: number; semana_fim_mes: number }
   const H = new Map(evo.map((e) => [e.semana_id, e.horas]))

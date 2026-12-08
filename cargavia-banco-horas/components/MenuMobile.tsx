@@ -50,7 +50,7 @@ export function MenuMobile({ papel, admin, notif, nome, perfilTxt, sair }: { pap
               {g.itens.map((it) => {
                 const on = ativo(it.href)
                 return (
-                  <Link key={it.href + it.rotulo} href={href(it)} aria-current={on ? 'page' : undefined}
+                  <Link key={it.href + it.rotulo} href={href(it)} aria-current={on ? 'page' : undefined} onClick={() => setAberto(false)}
                     className={`flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] ${on ? 'bg-[#1E1A17] font-semibold text-white' : 'text-[#C4C4CC] active:bg-superficie-2'}`}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={on ? 'var(--cor-laranja)' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={I[it.icone]} /></svg>
                     {it.rotulo}

@@ -1,11 +1,13 @@
 import { redirect } from 'next/navigation'
+import { cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 
 export type Papel = 'mestre' | 'diretor' | 'consultor' | 'gestor' | 'rh'
 export type Perfil = { id: string; nome: string; email: string; papel: Papel; is_admin: boolean; setor_ids: number[] }
 
 // Usuário logado + perfil. Redireciona para o login se não houver sessão.
-export async function perfilAtual() {
+// cache(): o menu e a página da mesma requisição reaproveitam a mesma consulta.
+export const perfilAtual = cache(async function perfilAtual() {
   const supabase = await createClient()
   const {
     data: { user },
@@ -13,7 +15,7 @@ export async function perfilAtual() {
   if (!user) redirect('/login')
   const { data } = await supabase.from('perfis').select('id, nome, email, papel, is_admin, setor_ids').eq('id', user.id).single()
   return { supabase, perfil: data as Perfil }
-}
+})
 
 export const ehDiretoria = (p: Papel) => p === 'mestre' || p === 'diretor' || p === 'consultor'
 export const podeDecidir = (p: Papel) => p === 'mestre' || p === 'diretor'
