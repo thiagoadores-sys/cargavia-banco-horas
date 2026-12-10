@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { AcaoResponder } from '@/components/fluxo/AcaoResponder'
+import { CobrarGestor } from '@/components/fluxo/CobrarGestor'
 import { Cabecalho } from '@/components/fluxo/ui'
 import { carregarDecisoes } from '@/lib/decisoes'
 import { dataCurta, hoje } from '@/lib/fluxo'
@@ -20,7 +21,8 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
   const sp = await searchParams
   const { supabase, perfil } = await exigir(['gestor', 'mestre', 'diretor', 'consultor', 'rh'])
   const hj = hoje()
-  const decisoes = (await carregarDecisoes(supabase)).filter((d) => d.tipo === 'processos' && d.plano_processos && !['cancelada'].includes(d.status))
+  const todasDec = await carregarDecisoes(supabase)
+  const decisoes = todasDec.filter((d) => d.tipo === 'processos' && d.plano_processos && !['cancelada'].includes(d.status))
   // Só o gestor responsável pelo setor responde; os demais perfis apenas visualizam
   const podeResponder = (setor: number, status: string) => ['aguardando', 'execucao'].includes(status)
     && perfil.papel === 'gestor' && (perfil.setor_ids ?? []).includes(setor)
@@ -43,10 +45,48 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
   const selo: Record<string, string> = { pendente: 'bg-alerta/15 text-alerta', atrasada: 'bg-ruim/15 text-ruim', a_fazer: 'bg-superficie-2 text-suave', andamento: 'bg-[#60A5FA]/15 text-[#93C5FD]', feito: 'bg-bom/15 text-bom' }
   const rotulo: Record<string, string> = { pendente: 'Pendente de responder', atrasada: 'Atrasada', ...STATUS_ACAO }
 
+  // Gestores com pendências, para o consultor (e a diretoria) cobrar antes de escalar
+  const cobra = ['consultor', 'mestre', 'diretor'].includes(perfil.papel)
+  type Pend = { setor: number; nome: string; gestor: string; semResposta: number; vencidas: number; pendentes: number; atrasadas: number; reavaliar: number }
+  const pend = new Map<number, Pend>()
+  const de = (d: (typeof todasDec)[number]) => pend.get(d.setor_id) ?? { setor: d.setor_id, nome: d.setor, gestor: d.gestor, semResposta: 0, vencidas: 0, pendentes: 0, atrasadas: 0, reavaliar: 0 }
+  if (cobra) {
+    for (const d of todasDec) {
+      const x = de(d)
+      if (d.status === 'aguardando') { x.semResposta++; if (d.prazo < hj) x.vencidas++ }
+      if (d.status === 'execucao' && d.plano_processos?.proxima_avaliacao && d.plano_processos.proxima_avaliacao < hj && !d.plano_processos.resolvido_em) x.reavaliar++
+      pend.set(d.setor_id, x)
+    }
+    for (const t of todas) { const x = de(t.d); if (t.sit === 'pendente') x.pendentes++; if (t.sit === 'atrasada') x.atrasadas++; pend.set(t.d.setor_id, x) }
+  }
+  const aCobrar = [...pend.values()].filter((x) => x.semResposta + x.pendentes + x.atrasadas + x.reavaliar > 0)
+    .sort((a, b) => b.vencidas + b.atrasadas - (a.vencidas + a.atrasadas) || b.semResposta + b.pendentes - (a.semResposta + a.pendentes))
+  const resumoPend = (x: Pend) => [x.semResposta && `${x.semResposta} decisão(ões) sem resposta${x.vencidas ? ` (${x.vencidas} vencida(s))` : ''}`,
+    x.pendentes && `${x.pendentes} ação(ões) pendente(s) de responder`, x.atrasadas && `${x.atrasadas} ação(ões) atrasada(s)`, x.reavaliar && `${x.reavaliar} reavaliação(ões) vencida(s)`].filter(Boolean).join(' · ')
+
   return (
     <>
       <Cabecalho kicker="Ação · planos de revisão" titulo="Ações dos planos"
         sub={perfil.papel === 'gestor' ? 'Tudo o que você se comprometeu a fazer. Responda as pendentes e atualize o andamento por aqui.' : 'Somente visualização: andamento de todas as ações dos planos de revisão, com o que está pendente ou atrasado. Quem responde é o gestor responsável pelo setor.'} />
+      {cobra && (
+        <section aria-labelledby="t-cobrar" className={`${card} mb-6 grid gap-3 p-4`}>
+          <h2 id="t-cobrar" className="font-semibold">Gestores com pendências ({aCobrar.length})</h2>
+          <p className="text-xs text-suave">Cobre o gestor antes de a pendência chegar à diretoria. Ele recebe a mensagem nas notificações (no máximo 1 cobrança a cada 12 h por setor).</p>
+          {aCobrar.length === 0 ? <p className="text-sm text-bom">✔ Nenhum gestor com pendência.</p> : (
+            <ul className="grid gap-2">
+              {aCobrar.map((x) => (
+                <li key={x.setor} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-borda bg-superficie-2 p-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold">{x.gestor} <span className="font-normal text-suave">· {x.nome}</span></p>
+                    <p className={`text-xs ${x.vencidas || x.atrasadas ? 'text-ruim' : 'text-alerta'}`}>{resumoPend(x)}</p>
+                  </div>
+                  <CobrarGestor setor={x.setor} gestor={x.gestor} sugestao={`Olá! Há pendências no setor ${x.nome}: ${resumoPend(x)}. Responda pelo sistema até o fim do dia, por favor.`} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {FILTROS.map((f) => (
           <Link key={f.id} href={q({ filtro: f.id })} aria-current={f.id === filtro ? 'page' : undefined}

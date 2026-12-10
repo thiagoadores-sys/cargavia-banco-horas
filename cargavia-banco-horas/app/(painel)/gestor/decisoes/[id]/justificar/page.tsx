@@ -16,7 +16,7 @@ const CONF: Record<string, [string, string]> = {
 
 export default async function Justificar({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { supabase } = await exigir(['gestor', 'mestre', 'rh'])
+  const { supabase } = await exigir(['gestor', 'mestre'])
   const [d] = await carregarDecisoes(supabase, { id })
   if (!d || d.status !== 'justificar') notFound()
   const pessoas = d.colaborador_ids
@@ -39,7 +39,7 @@ export default async function Justificar({ params }: { params: Promise<{ id: str
       <Link href="/gestor/decisoes" className="text-sm text-suave hover:text-texto">← Decisões</Link>
       <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-ruim">Não eficaz · justifique até {d.prazo_justificativa ? dataCurta(d.prazo_justificativa) : 'o prazo'}</p>
       <h1 className="mt-1 text-2xl font-bold sm:text-3xl">“{d.titulo}” não reduziu o banco</h1>
-      <p className="mt-1 text-sm text-suave">{d.setor} · prazo {dataCurta(d.prazo)} · medida pela base semanal importada pelo RH</p>
+      <p className="mt-1 text-sm text-suave">{d.setor} · prazo {dataCurta(d.prazo)} · medida pela base semanal importada</p>
       <div className="my-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi titulo="Banco no início" valor={horasTxt(m?.banco_inicial ?? d.banco_inicial)} detalhe={`${pessoas.length || 'todas as'} pessoas`} />
         <Kpi titulo="Meta" valor={`−${Math.round(d.meta_reducao * 100)}%`} detalhe={horasTxt((m?.banco_inicial ?? d.banco_inicial) * (1 - d.meta_reducao))} />

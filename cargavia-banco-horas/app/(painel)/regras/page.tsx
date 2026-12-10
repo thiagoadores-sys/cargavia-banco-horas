@@ -12,7 +12,7 @@ type Vinculo = { id: number; convencao_id: number; unidade_id: number | null; fu
 export default async function Regras({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams
   const { supabase, perfil } = await exigir(['rh', 'mestre', 'diretor', 'consultor'])
-  const edita = perfil.papel === 'rh' || perfil.papel === 'mestre' || perfil.is_admin
+  const edita = perfil.papel === 'mestre' || perfil.is_admin
   const [{ data: conv }, { data: fer }, { data: unid }, { data: cob }, { data: vinc }, { data: uso }, { data: funcs }] = await Promise.all([
     supabase.from('convencoes').select('*').order('id'),
     supabase.from('feriados').select('id, data, nome, unidade_id').gte('data', new Date().getFullYear() + '-01-01').order('data').limit(80),

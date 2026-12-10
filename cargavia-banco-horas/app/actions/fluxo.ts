@@ -69,7 +69,7 @@ export async function agendarFolgas(colabs: number[], dias: { dia: string; tipo:
   if (erro) return { erro }
   revalidatePath('/gestor', 'layout')
   const r = data as { dias: number; horas: number }
-  return { ok: `${r.dias} dia(s) enviados ao RH · ${String(r.horas).replace('.', ',')} h no total. Você recebe a resposta por notificação.` }
+  return { ok: `${r.dias} dia(s) de folga agendados · ${String(r.horas).replace('.', ',')} h no total. Já valem; depois do dia, confirme se a folga aconteceu.` }
 }
 
 export async function alterarEscala(f: FormData) {

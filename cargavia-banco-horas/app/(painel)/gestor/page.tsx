@@ -15,7 +15,7 @@ const risco = (h: number) => h > 180 ? ['Crítico', 'text-ruim border-ruim'] : h
 
 export default async function MinhaEquipe({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams
-  const { supabase, perfil } = await exigir(['gestor', 'rh', 'mestre'])
+  const { supabase, perfil } = await exigir(['gestor', 'mestre'])
   const { opcoes, atual } = await setorEmFoco(supabase, perfil, sp.setor)
   if (!atual) return <p className="text-suave">Nenhum setor liberado para o seu usuário. Fale com o administrador.</p>
   const [time, dec, conf] = await Promise.all([
@@ -34,7 +34,7 @@ export default async function MinhaEquipe({ searchParams }: { searchParams: Prom
   return (
     <>
       <Cabecalho kicker={`Minha equipe · ${atual.nome}`} titulo={pendentes ? `${pendentes} decisão(ões) esperam a sua resposta` : 'Tudo respondido. Foco nas folgas.'}
-        sub="Dados da semana mais recente importada pelo RH."
+        sub="Dados da semana mais recente importada."
         acoes={<SeletorSetor opcoes={opcoes} atual={atual.id} acao="/gestor" />} />
       <div className="mb-4 grid gap-3"><Aviso erro={sp.erro} ok={sp.ok === 'escala' ? 'Escala atualizada.' : undefined} /></div>
       <div className="mb-5 grid gap-3 md:grid-cols-3">
@@ -46,7 +46,7 @@ export default async function MinhaEquipe({ searchParams }: { searchParams: Prom
         <Kpi titulo="Banco da equipe" valor={horasTxt(total)} detalhe={`${time.length} pessoas · ${horasTxt(total / Math.max(1, time.length))} por pessoa`} />
         <Kpi titulo="Na semana" valor={`${varSem > 0 ? '▲ +' : '▼ '}${horasTxt(varSem)}`} detalhe="vs semana anterior" destaque={varSem > 0} />
         <Kpi titulo="Acima de 100 h" valor={String(time.filter((m) => m.horas >= 100).length)} detalhe="começar por elas" />
-        <Kpi titulo="Folgas programadas" valor={horasTxt(programadas)} detalhe="aguardando RH ou aprovadas" />
+        <Kpi titulo="Folgas programadas" valor={horasTxt(programadas)} detalhe="agendadas" />
       </div>
       <form method="get" action="/gestor/folgas/nova" className={`${card} p-4 sm:p-5`}>
         <input type="hidden" name="setor" value={atual.id} />

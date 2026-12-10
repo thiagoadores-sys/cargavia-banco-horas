@@ -48,6 +48,14 @@ export async function aceitarCenarios(grupos: { setor: number; colabs: number[];
   return { ok: `Cenário aceito: ${n} decisão(ões) de folga criada(s), uma por setor, com ${pessoas.toLocaleString('pt-BR')} pessoa(s). Os gestores já foram notificados.` }
 }
 
+// Consultor/diretoria cobra o gestor do setor (notificação); limite de 1 cobrança a cada 12 h por setor
+export async function cobrarGestor(_: Retorno, f: FormData): Promise<Retorno> {
+  const sb = await createClient()
+  const { data, error } = await sb.rpc('f_cobrar_gestor', { p_setor: Number(s(f, 'setor')), p_texto: s(f, 'texto') })
+  if (error) return { erro: limpa(error.message) }
+  return { ok: `Cobrança enviada a ${data} gestor(es) do setor.` }
+}
+
 export async function salvarMeta(f: FormData) {
   const sb = await createClient()
   const { error } = await sb.rpc('f_meta_salvar', {

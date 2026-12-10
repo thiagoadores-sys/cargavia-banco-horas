@@ -18,9 +18,8 @@ const GESTOR: Aba[] = [
   { href: '/painel', rotulo: 'Indicadores', filtros: true },
 ]
 const RH: Aba[] = [
-  { href: '/rh/folgas', rotulo: 'Folgas para aprovar' },
-  { href: '/gestor', rotulo: 'Equipes e escalas' },
   { href: '/painel', rotulo: 'Indicadores', filtros: true },
+  { href: '/rh/vagas', rotulo: 'Vagas abertas' },
   { href: '/painel/colaboradores', rotulo: 'Top 100', filtros: true },
 ]
 

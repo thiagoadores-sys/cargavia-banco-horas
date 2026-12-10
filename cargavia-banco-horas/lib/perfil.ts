@@ -21,7 +21,7 @@ export const ehDiretoria = (p: Papel) => p === 'mestre' || p === 'diretor' || p 
 export const podeDecidir = (p: Papel) => p === 'mestre' || p === 'diretor'
 
 // Página inicial de cada perfil
-export const inicioDe = (p: Papel) => (p === 'gestor' ? '/gestor' : p === 'rh' ? '/rh/folgas' : '/painel')
+export const inicioDe = (p: Papel) => (p === 'gestor' ? '/gestor' : '/painel')
 
 // Só deixa entrar quem tem um dos papéis
 export async function exigir(papeis: Papel[]) {

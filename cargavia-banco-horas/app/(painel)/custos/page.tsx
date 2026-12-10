@@ -23,7 +23,7 @@ export default async function Custos() {
   const { data: sem } = await supabase.rpc('semana_atual')
   const { data } = await supabase.rpc('f_custo', { p_semana: sem, p_unidade: null, p_diretoria: null, p_setor: null })
   const c = (data ?? { horas: 0, so_adicional: 0, completo: 0, valor_hora_medio: 0, convencoes: [] }) as Custo
-  const edita = perfil.papel === 'rh' || perfil.papel === 'mestre' || perfil.is_admin
+  const edita = perfil.papel === 'mestre' || perfil.is_admin
   const reflexo = Number(c.so_adicional) ? Number(c.completo) / Number(c.so_adicional) - 1 : 0
 
   return (

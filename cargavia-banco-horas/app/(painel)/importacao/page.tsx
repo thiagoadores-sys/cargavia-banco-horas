@@ -28,7 +28,7 @@ export default async function Importacao({ searchParams }: { searchParams: Promi
   const sp = await searchParams
   const base = BASES.some((b) => b.id === sp.base) ? (sp.base as string) : 'banco'
   const { supabase, perfil } = await perfilAtual()
-  if (!['rh', 'mestre'].includes(perfil.papel) && !perfil.is_admin) redirect('/inicio')
+  if (perfil.papel !== 'mestre' && !perfil.is_admin) redirect('/inicio')
   const [{ data: bh }, { data: per }, { data: hist }] = await Promise.all([
     supabase.rpc('f_matriculas'),
     supabase.from('semanas').select('id, inicio, fim, rotulo').order('id', { ascending: false }).limit(200),

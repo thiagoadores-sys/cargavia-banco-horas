@@ -1,5 +1,5 @@
 'use client'
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { salvarConvencao, type Retorno } from '@/app/actions/extra'
 
 export type Convencao = {
@@ -10,8 +10,17 @@ export type Convencao = {
 }
 const pct = (v: number) => String(Math.round(Number(v) * 10000) / 100)
 
+// Convenção cadastrada abre só para leitura; "Editar" libera os campos e "Cancelar" volta os valores salvos
 export function ConvencaoForm({ c, edita }: { c: Convencao | null; edita: boolean }) {
+  const [editando, setEditando] = useState(!c)
+  const [versao, setVersao] = useState(0)
+  return <Formulario key={versao} c={c} edita={edita} editando={editando} setEditando={setEditando} cancelar={() => { setEditando(false); setVersao((v) => v + 1) }} />
+}
+
+function Formulario({ c, edita: podeEditar, editando, setEditando, cancelar }: { c: Convencao | null; edita: boolean; editando: boolean; setEditando: (v: boolean) => void; cancelar: () => void }) {
   const [res, acao, pend] = useActionState<Retorno, FormData>(salvarConvencao, null)
+  const edita = podeEditar && editando
+  useEffect(() => { if (res?.ok && c) setEditando(false) }, [res, c, setEditando])
   const [modo, setModo] = useState(c?.modo_he ?? 'percentual')
   const rs = (v?: number | null) => (v == null ? '' : String(v))
   const campo = 'rounded-lg border border-borda bg-fundo px-3 py-2 text-sm disabled:opacity-70'
@@ -69,7 +78,15 @@ export function ConvencaoForm({ c, edita }: { c: Convencao | null; edita: boolea
         <textarea name="regra_descricao" rows={3} defaultValue={c?.regra_descricao ?? ''} disabled={!edita} className={campo} />
       </label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="regra_confirmada" defaultChecked={c?.regra_confirmada ?? false} disabled={!edita} className="accent-[var(--cor-laranja)]" />Regra conferida pelo jurídico/contabilidade do cliente</label>
-      {edita && <button disabled={pend} className="min-h-10 w-fit rounded-lg bg-laranja px-5 text-sm font-bold text-black disabled:opacity-50">{pend ? 'Salvando…' : c ? 'Salvar e recalcular passivo' : 'Criar convenção'}</button>}
+      {podeEditar && !editando && c && (
+        <button type="button" onClick={() => setEditando(true)} className="min-h-10 w-fit rounded-lg border border-laranja px-5 text-sm font-semibold text-laranja">✎ Editar convenção</button>
+      )}
+      {edita && (
+        <div className="flex flex-wrap gap-2">
+          <button disabled={pend} className="min-h-10 w-fit rounded-lg bg-laranja px-5 text-sm font-bold text-black disabled:opacity-50">{pend ? 'Salvando…' : c ? 'Salvar e recalcular passivo' : 'Criar convenção'}</button>
+          {c && <button type="button" onClick={cancelar} disabled={pend} className="min-h-10 rounded-lg border border-borda px-4 text-sm">Cancelar</button>}
+        </div>
+      )}
       {res?.ok && <p role="status" className="text-sm text-bom">✔ {res.ok}</p>}
       {res?.erro && <p role="alert" className="text-sm text-ruim">⚠ {res.erro}</p>}
     </form>

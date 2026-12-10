@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Agendar folga' }
 
 export default async function NovaFolga({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams
-  const { supabase, perfil } = await exigir(['gestor', 'mestre', 'rh'])
+  const { supabase, perfil } = await exigir(['gestor', 'mestre'])
   const { atual } = await setorEmFoco(supabase, perfil, typeof sp.setor === 'string' ? sp.setor : undefined)
   if (!atual) return <p className="text-suave">Nenhum setor liberado.</p>
   const time = await equipe(supabase, atual.id)

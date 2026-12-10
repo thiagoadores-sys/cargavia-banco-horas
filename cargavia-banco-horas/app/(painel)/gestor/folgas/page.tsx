@@ -11,13 +11,13 @@ import { card, select } from '@/lib/ui'
 export const metadata: Metadata = { title: 'Folgas' }
 const ST: Record<string, [string, string]> = { aguardando_rh: ['Aguardando RH', 'text-alerta'], aprovada: ['Aprovada', 'text-bom'], recusada_rh: ['Recusada pelo RH', 'text-ruim'] }
 const CONF: Record<string, [string, string]> = {
-  realizada: ['✔ Realizada', 'text-bom'], divergencia: ['⚠ Divergência: você disse Sim, mas o banco não caiu o esperado · o RH confere', 'text-laranja'],
+  realizada: ['✔ Realizada', 'text-bom'], divergencia: ['⚠ Divergência: você disse Sim, mas o banco não caiu o esperado', 'text-laranja'],
   nao_tirada: ['Não tirada', 'text-ruim'], aguardando_base: ['Aguardando a próxima base semanal', 'text-suave'], sem_confirmacao: ['Sem confirmação', 'text-alerta'],
 }
 
 export default async function FolgasGestor({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams
-  const { supabase, perfil } = await exigir(['gestor', 'mestre', 'rh'])
+  const { supabase, perfil } = await exigir(['gestor', 'mestre'])
   const { opcoes, atual } = await setorEmFoco(supabase, perfil, sp.setor)
   if (!atual) return <p className="text-suave">Nenhum setor liberado.</p>
   const [{ data: fol }, { data: conf }] = await Promise.all([
@@ -34,7 +34,7 @@ export default async function FolgasGestor({ searchParams }: { searchParams: Pro
   return (
     <>
       <Cabecalho kicker={`Folgas · ${atual.nome}`} titulo={confirmar.length ? `${confirmar.length} folga(s) para confirmar` : 'Folgas da equipe'}
-        sub="O gestor agenda, o RH aprova e, depois do dia, o gestor confirma. A conferência usa a base semanal do banco (sem espelho de ponto)."
+        sub="O gestor agenda (já vale, sem aprovação) e, depois do dia, confirma se aconteceu. A conferência usa a base semanal do banco (sem espelho de ponto)."
         acoes={<div className="flex flex-wrap gap-2"><SeletorSetor opcoes={opcoes} atual={atual.id} acao="/gestor/folgas" /><Link href={`/gestor/folgas/nova?setor=${atual.id}`} className={btnPrim}>+ Agendar folga</Link></div>} />
       <div className="mb-4"><Aviso erro={sp.erro} /></div>
 

@@ -41,10 +41,10 @@ export function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
   ]
   const fim: Item[] = [{ href: '/notificacoes', rotulo: 'Notificações', icone: 'sino', badge: notif }]
   const gestao: Item[] = []
-  if (papel === 'rh' || papel === 'mestre' || admin) gestao.push({ href: '/importacao', rotulo: 'Importar dados', icone: 'imp' })
-  if (papel !== 'gestor' && papel !== 'rh') gestao.push({ href: '/metas', rotulo: 'Metas', icone: 'meta' })
-  if (papel !== 'gestor') gestao.push({ href: '/regras', rotulo: 'Parametrização', icone: 'custo' })
-  if (papel !== 'gestor') gestao.push({ href: '/custos', rotulo: 'Custo do banco', icone: 'custo' })
+  // RH e consultor só visualizam: sem importação, metas, parametrização ou custos
+  const soVe = papel === 'rh' || papel === 'consultor' || papel === 'gestor'
+  if (papel === 'mestre' || admin) gestao.push({ href: '/importacao', rotulo: 'Importar dados', icone: 'imp' })
+  if (!soVe) gestao.push({ href: '/metas', rotulo: 'Metas', icone: 'meta' }, { href: '/regras', rotulo: 'Parametrização', icone: 'custo' }, { href: '/custos', rotulo: 'Custo do banco', icone: 'custo' })
   if (admin) gestao.push({ href: '/admin/usuarios', rotulo: 'Usuários e acessos', icone: 'usu' }, { href: '/auditoria', rotulo: 'Auditoria e LGPD', icone: 'aud' })
   fim.unshift(...gestao)
   if (papel === 'gestor') return [
@@ -57,15 +57,21 @@ export function grupos(papel: string, admin: boolean, notif: number): Grupo[] {
     { titulo: 'Indicadores', itens: [painel[0], painel[4], { href: '/relatorios', rotulo: 'Relatórios', icone: 'rel', filtros: true }] },
     { titulo: 'Conta', itens: fim },
   ]
+  // RH: banco de horas da rede toda e vagas (responde cada vaga)
   if (papel === 'rh') return [
-    { titulo: 'RH', itens: [
-      { href: '/rh/folgas', rotulo: 'Folgas para aprovar', icone: 'folga' },
-      { href: '/rh/vagas', rotulo: 'Vagas abertas', icone: 'top' },
-      { href: '/importacao', rotulo: 'Importar dados', icone: 'imp' },
-      { href: '/regras', rotulo: 'Parametrização', icone: 'custo' },
-      { href: '/gestor', rotulo: 'Equipes e escalas', icone: 'equipe' },
-    ] },
+    { titulo: 'RH', itens: [{ href: '/rh/vagas', rotulo: 'Vagas abertas', icone: 'top' }] },
     { titulo: 'Painel', itens: painel },
+    { titulo: 'Conta', itens: fim },
+  ]
+  // Consultor: só as unidades dele; acompanha e cobra os gestores
+  if (papel === 'consultor') return [
+    { titulo: 'Painel', itens: painel },
+    { titulo: 'Acompanhamento', itens: [
+      { href: '/acoes', rotulo: 'Pendências dos gestores', icone: 'acoes' },
+      { href: '/eficacia', rotulo: 'Eficácia dos gestores', icone: 'efic' },
+      { href: '/alertas', rotulo: 'Alertas', icone: 'alerta', filtros: true },
+      { href: '/relatorios', rotulo: 'Relatórios', icone: 'rel', filtros: true },
+    ] },
     { titulo: 'Conta', itens: fim },
   ]
   return [

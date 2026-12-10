@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Decisões' }
 
 export default async function DecisoesGestor({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams
-  const { supabase } = await exigir(['gestor', 'mestre', 'rh'])
+  const { supabase } = await exigir(['gestor', 'mestre'])
   const lista = await carregarDecisoes(supabase)
   const ordem = ['justificar', 'aguardando', 'proposta', 'recusada', 'avaliar', 'execucao', 'escalada', 'concluida', 'cancelada']
   lista.sort((a, b) => ordem.indexOf(a.status) - ordem.indexOf(b.status))
