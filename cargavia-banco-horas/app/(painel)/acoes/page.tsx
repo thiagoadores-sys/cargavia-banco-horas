@@ -4,6 +4,7 @@ import { AcaoResponder } from '@/components/fluxo/AcaoResponder'
 import { CobrarGestor } from '@/components/fluxo/CobrarGestor'
 import { Cabecalho } from '@/components/fluxo/ui'
 import { carregarDecisoes } from '@/lib/decisoes'
+import { pendenciasGestores, resumoPend, type Pend } from '@/lib/pendencias'
 import { dataCurta, hoje } from '@/lib/fluxo'
 import { exigir } from '@/lib/perfil'
 import { STATUS_ACAO, acaoCompleta, faltaNaAcao, type AcaoPlano } from '@/lib/processos'
@@ -21,7 +22,12 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
   const sp = await searchParams
   const { supabase, perfil } = await exigir(['gestor', 'mestre', 'diretor', 'consultor', 'rh'])
   const hj = hoje()
+  const cobra = ['consultor', 'mestre', 'diretor'].includes(perfil.papel)
   const todasDec = await carregarDecisoes(supabase)
+  // Gestores com pendências, para o consultor (e a diretoria) cobrar antes de escalar
+  const { comPend, semResp, escalar } = cobra ? await pendenciasGestores(supabase, todasDec) : { comPend: [], semResp: [], escalar: [] }
+  const aCobrar = comPend
+  const cobradoHa = (x: Pend) => x.cobradoHa
   const decisoes = todasDec.filter((d) => d.tipo === 'processos' && d.plano_processos && !['cancelada'].includes(d.status))
   // Só o gestor responsável pelo setor responde; os demais perfis apenas visualizam
   const podeResponder = (setor: number, status: string) => ['aguardando', 'execucao'].includes(status)
@@ -45,24 +51,6 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
   const selo: Record<string, string> = { pendente: 'bg-alerta/15 text-alerta', atrasada: 'bg-ruim/15 text-ruim', a_fazer: 'bg-superficie-2 text-suave', andamento: 'bg-[#60A5FA]/15 text-[#93C5FD]', feito: 'bg-bom/15 text-bom' }
   const rotulo: Record<string, string> = { pendente: 'Pendente de responder', atrasada: 'Atrasada', ...STATUS_ACAO }
 
-  // Gestores com pendências, para o consultor (e a diretoria) cobrar antes de escalar
-  const cobra = ['consultor', 'mestre', 'diretor'].includes(perfil.papel)
-  type Pend = { setor: number; nome: string; gestor: string; semResposta: number; vencidas: number; pendentes: number; atrasadas: number; reavaliar: number }
-  const pend = new Map<number, Pend>()
-  const de = (d: (typeof todasDec)[number]) => pend.get(d.setor_id) ?? { setor: d.setor_id, nome: d.setor, gestor: d.gestor, semResposta: 0, vencidas: 0, pendentes: 0, atrasadas: 0, reavaliar: 0 }
-  if (cobra) {
-    for (const d of todasDec) {
-      const x = de(d)
-      if (d.status === 'aguardando') { x.semResposta++; if (d.prazo < hj) x.vencidas++ }
-      if (d.status === 'execucao' && d.plano_processos?.proxima_avaliacao && d.plano_processos.proxima_avaliacao < hj && !d.plano_processos.resolvido_em) x.reavaliar++
-      pend.set(d.setor_id, x)
-    }
-    for (const t of todas) { const x = de(t.d); if (t.sit === 'pendente') x.pendentes++; if (t.sit === 'atrasada') x.atrasadas++; pend.set(t.d.setor_id, x) }
-  }
-  const aCobrar = [...pend.values()].filter((x) => x.semResposta + x.pendentes + x.atrasadas + x.reavaliar > 0)
-    .sort((a, b) => b.vencidas + b.atrasadas - (a.vencidas + a.atrasadas) || b.semResposta + b.pendentes - (a.semResposta + a.pendentes))
-  const resumoPend = (x: Pend) => [x.semResposta && `${x.semResposta} decisão(ões) sem resposta${x.vencidas ? ` (${x.vencidas} vencida(s))` : ''}`,
-    x.pendentes && `${x.pendentes} ação(ões) pendente(s) de responder`, x.atrasadas && `${x.atrasadas} ação(ões) atrasada(s)`, x.reavaliar && `${x.reavaliar} reavaliação(ões) vencida(s)`].filter(Boolean).join(' · ')
 
   return (
     <>
@@ -71,6 +59,11 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
       {cobra && (
         <section aria-labelledby="t-cobrar" className={`${card} mb-6 grid gap-3 p-4`}>
           <h2 id="t-cobrar" className="font-semibold">Gestores com pendências ({aCobrar.length})</h2>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-lg border border-borda bg-superficie-2 p-3"><p className="text-2xl font-bold tabular-nums">{comPend.length}</p><p className="text-xs text-suave">Gestores com pendência</p></div>
+            <div className="rounded-lg border border-borda bg-superficie-2 p-3"><p className={`text-2xl font-bold tabular-nums ${semResp.length ? 'text-alerta' : ''}`}>{semResp.length}</p><p className="text-xs text-suave">Cobrados e ainda sem resolver</p></div>
+            <div className={`rounded-lg border p-3 ${escalar.length ? 'border-ruim/60 bg-ruim/10' : 'border-borda bg-superficie-2'}`}><p className={`text-2xl font-bold tabular-nums ${escalar.length ? 'text-ruim' : ''}`}>{escalar.length}</p><p className="text-xs text-suave">Há mais de 24 h · escalar à diretoria</p></div>
+          </div>
           <p className="text-xs text-suave">Cobre o gestor antes de a pendência chegar à diretoria. Ele recebe a mensagem nas notificações (no máximo 1 cobrança a cada 12 h por setor).</p>
           {aCobrar.length === 0 ? <p className="text-sm text-bom">✔ Nenhum gestor com pendência.</p> : (
             <ul className="grid gap-2">
@@ -79,6 +72,11 @@ export default async function AcoesPlanos({ searchParams }: { searchParams: SP }
                   <div className="min-w-0">
                     <p className="font-semibold">{x.gestor} <span className="font-normal text-suave">· {x.nome}</span></p>
                     <p className={`text-xs ${x.vencidas || x.atrasadas ? 'text-ruim' : 'text-alerta'}`}>{resumoPend(x)}</p>
+                    {cobradoHa(x) !== null && (
+                      <p className={`mt-1 text-xs font-semibold ${cobradoHa(x)! >= 24 ? 'text-ruim' : 'text-suave'}`}>
+                        Cobrado há {cobradoHa(x)! < 1 ? 'menos de 1 h' : `${cobradoHa(x)} h`} e ainda sem resolver{cobradoHa(x)! >= 24 ? ' · escalar à diretoria' : ''}
+                      </p>
+                    )}
                   </div>
                   <CobrarGestor setor={x.setor} gestor={x.gestor} sugestao={`Olá! Há pendências no setor ${x.nome}: ${resumoPend(x)}. Responda pelo sistema até o fim do dia, por favor.`} />
                 </li>

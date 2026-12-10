@@ -1,6 +1,8 @@
 import { CoberturaDados } from '@/components/CoberturaDados'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import Link from 'next/link'
+import { pendenciasGestores } from '@/lib/pendencias'
 import { contexto, evolucao, resumo } from '@/lib/dados'
 import { fmtCompetencia, fmtHoras, fmtInt, fmtMoeda, fmtPct } from '@/lib/format'
 import { ritmoMeta } from '@/lib/regras'
@@ -57,6 +59,8 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
   const vagas = Math.max(0, r.quadro_limite - r.quadro_ocupado)
   const efetiva = r.quadro_limite ? (r.quadro_ocupado - r.ferias) / r.quadro_limite : 0
   const semAtual = ctx.semanas.find((s) => s.id === f.semana)!
+  // Consultor: contador de gestores cobrados que ainda não resolveram
+  const cob = ctx.perfil?.papel === 'consultor' ? await pendenciasGestores(ctx.supabase) : null
   const unidadeNome = ctx.unidades.find((u) => u.id === f.unidade)?.nome ?? 'Empresa toda'
   const base = new URLSearchParams()
   for (const k of ['diretoria']) { const v = sp[k]; if (typeof v === 'string') base.set(k, v) }
@@ -72,6 +76,15 @@ export default async function RelogioDaMeta({ searchParams }: { searchParams: SP
   return (
     <div className="space-y-6">
       <CoberturaDados />
+      {cob && cob.comPend.length > 0 && (
+        <Link href="/acoes" className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border px-4 py-3 text-sm ${cob.escalar.length ? 'border-ruim/60 bg-ruim/10' : 'border-alerta/60 bg-alerta/10'}`}>
+          <strong>Pendências dos gestores</strong>
+          <span>{cob.comPend.length} gestor(es) com pendência</span>
+          <span className="text-alerta">{cob.semResp.length} cobrado(s) e ainda sem resolver</span>
+          {cob.escalar.length > 0 && <span className="font-semibold text-ruim">{cob.escalar.length} há mais de 24 h · escalar à diretoria</span>}
+          <span className="ml-auto text-xs underline">Ver e cobrar →</span>
+        </Link>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-laranja">Relógio da meta · {unidadeNome} · semana {semAtual.rotulo}</p>
